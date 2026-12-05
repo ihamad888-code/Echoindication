@@ -396,6 +396,20 @@ const captureMap8=[
  ['po_cardiac',/^Cardiac findings\s*:\s*(asymptomatic and clinically stable|new unexplained dyspnea|suspected ventricular dysfunction|suspected moderate or severe valve disease)\s*$/i,m=>({'asymptomatic and clinically stable':'stable','new unexplained dyspnea':'lv','suspected ventricular dysfunction':'lv','suspected moderate or severe valve disease':'valve'})[m[1].toLowerCase()]]
 ];
 for(const [id,label] of [['st_brain','Brain and vascular imaging reviewed'],['st_impact','Cardiac imaging would change management'],['st_shunt','Actionable shunt question'],['st_pfoimpact','PFO detection would change management'],['st_tee','Actionable TEE target'],['po_independent','Independent echo indication'],['po_ischemia','Ischemia testing would change management']])captureMap8.push([id,new RegExp('^'+label+'\\s*:\\s*(yes|no)\\s*$','i'),m=>m[1].toLowerCase()]);
+
+captureMap8.push(
+ ['po_risk',/^Procedure risk\s*:\s*(low|intermediate|high)$/i,m=>m[1].toLowerCase()],
+ ['po_capacity',/^Functional capacity\s*:\s*(adequate|poor|unknown|indeterminate)$/i,m=>/^adequate/i.test(m[1])?'good':/^poor/i.test(m[1])?'poor':'unknown'],
+ ['po_overall',/^Overall cardiovascular risk\s*:\s*(low|elevated)$/i,m=>m[1].toLowerCase()],
+ ['po_prior',/^Prior echo relevance\s*:\s*(no adequate study|adequate recent study|outdated or inadequate)$/i,m=>({'no adequate study':'none','adequate recent study':'recent','outdated or inadequate':'old'})[m[1].toLowerCase()]],
+ ['st_prior',/^Prior echo relevance\s*:\s*(no adequate study|adequate study answers question|limited study)$/i,m=>({'no adequate study':'none','adequate study answers question':'adequate','limited study':'limited'})[m[1].toLowerCase()]],
+ ['st_bubblePrior',/^Prior bubble study\s*:\s*(none|negative|positive|limited)$/i,m=>m[1].toLowerCase()],
+ 
+ ['st_event',/^(?:diagnosis|event)\s*:\s*acute ischemic stroke$/i,()=> 'ischemic'],
+ ['st_event',/^(?:diagnosis|event)\s*:\s*(?:cryptogenic|lacunar) ischemic stroke$/i,()=> 'ischemic'],
+ ['st_mechanism',/^(?:diagnosis|event)\s*:\s*lacunar ischemic stroke$/i,()=> 'lacunar']
+);
+
 function extractCandidates8(text){
  const by={},conflicts=[],candidates=[];
  for(const raw of String(text).split(/\r?\n/)){const line=raw.trim().replace(/[.!]$/,'');for(const [id,re,fn] of captureMap8){const m=line.match(re);if(!m)continue;const v=fn(m);if(v)(by[id]??=[]).push({id,value:v,quote:raw.trim()});}}
@@ -415,6 +429,7 @@ function clearScan8(){epoch8++;trace8=[];$('scanTrace8').replaceChildren();$('ec
 $('reset').addEventListener('click',clearScan8);$('demo').addEventListener('change',()=>{clearScan8();showVenue8();});$('history').addEventListener('input',()=>{epoch8++;trace8=[];$('scanTrace8').replaceChildren();});
 function prefill8(){
  const res=extractCandidates8($('history').value),host=$('scanTrace8');host.replaceChildren();trace8=[];
+ for(const id of res.conflicts){const el=$(id);if(el&&id!=='scenario')el.value=id==='stability'||id==='prior'?'unknown':'';}
  const sorted=res.candidates.slice().sort((a,b)=>Number(b.id==='scenario')-Number(a.id==='scenario'));
  for(const item of sorted){const el=$(item.id);if(!el||item.id.startsWith('st_')&&!strokeKeys.includes($('scenario').value)||item.id.startsWith('po_')&&!['preop','preop_sym'].includes($('scenario').value))continue;
  const prior=el.value;let state='Prefilled — verify source';
@@ -433,7 +448,7 @@ for(const id of ['scanCam8','scanFiles8'])$(id).onchange=e=>{const f=[...e.targe
 $('scanConsent8').onchange=()=>{if(!$('scanConsent8').checked)clearScan8();invalidate();};
 const setBefore8=setFile;setFile=function(f){setBefore8(f);if(file===f&&$('scanConsent8').checked)scan8([f]);};$('ocr').onclick=()=>{if(file)scan8([file]);};$('remove').addEventListener('click',clearScan8);
 const evalBefore8=evaluate;evaluate=function(c){const r=evalBefore8(c);return {...r,details:{...r.details,venue:recommendVenue8(r,{...c,stroke:c.stroke||(strokeKeys.includes(c.scenario)?readStroke():undefined)},c.venue||readVenue8())}};};
-const reportBefore8=buildAuditReport;buildAuditReport=function(r,c,l,m){const o=reportBefore8(r,c,l,m);o.input.verified_venue_fields=readVenue8();o.input.documented_ecg=$('ecg8').value||'Not documented';o.input.capture_method=trace8.length?'Document-assisted candidates; reviewer confirmation required':'Manual';o.input.prefilled_field_ids=trace8.filter(x=>x.state.startsWith('Prefilled')).map(x=>x.id);o.assessment.site_of_care=r.details.venue;return o;};
+const reportBefore8=buildAuditReport;buildAuditReport=function(r,c,l,m){const o=reportBefore8(r,c,l,m);o.input.verified_venue_fields=readVenue8();o.input.documented_ecg=$('ecg8').value||'Not documented';o.input.capture_method=trace8.length?'Document-assisted candidates; reviewer confirmation required':'Manual';o.input.prefilled_field_ids=trace8.filter(x=>x.state.startsWith('Prefilled')&&$(x.id)?.value===x.value).map(x=>x.id);o.assessment.site_of_care=r.details.venue;o.site_of_care_evidence={title:'BSE / BHVS adult TTE triage',edition:'2022',locator:'Table 2 — inpatient triage',url:l.bse.url,mapping:'Local conservative scheduling logic inspired by urgency and clinical management impact; not a universally applicable discharge recommendation.'};return o;};
 const assessBefore8=$('assess').onclick;$('assess').onclick=()=>{assessBefore8();if(!$('result').dataset.done)return;const v=evaluate(readCase4()).details.venue,el=document.createElement('section');el.className='decision-ledger';const top=document.createElement('div');top.className='ledger-top';const a=document.createElement('span'),b=document.createElement('b');a.textContent='SITE OF CARE & TIMING';b.textContent=v.status;top.append(a,b);el.append(top);const body=document.createElement('section');for(const x of [v.why,...v.missing,v.policy]){const p=document.createElement('p');p.textContent=x;body.append(p);}const src=document.createElement('a');src.href=refs.bse.url;src.target='_blank';src.rel='noopener noreferrer';src.textContent='BSE/BHVS 2022 — inpatient triage, Table 2';body.append(src);el.append(body);$('result').insertBefore(el,$('result').querySelector('.decision-ledger'));};showVenue8();
 
 </script></body></html>
