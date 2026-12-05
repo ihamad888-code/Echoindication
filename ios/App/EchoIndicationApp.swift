@@ -106,6 +106,11 @@ enum EngineFailure: LocalizedError {
         }
         invalidate(); step = 0
     }
+    var contextualTerms: [Term] {
+        let text = note + " " + (pathway?.label ?? "")
+        guard let raw = try? call("nativeTerms",[text]), let items = try? decode([Term].self,raw) else { return [] }
+        return Array(items.prefix(12))
+    }
     func assess() {
         guard approved, catalog != nil else { return }
         input.age = Int(age) ?? 0
@@ -160,7 +165,7 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
             }
             .tint(ocean)
             .preferredColorScheme(appearance == "Dark" ? .dark : appearance == "Light" ? .light : nil)
-            .dynamicTypeSize(largeText ? .large ... .accessibility3 : .xSmall ... .accessibility3)
+            .dynamicTypeSize(largeText ? DynamicTypeSize.xxLarge ... DynamicTypeSize.accessibility5 : DynamicTypeSize.xSmall ... DynamicTypeSize.accessibility5)
         }
     }
 }
@@ -314,6 +319,14 @@ struct AssessView: View {
             }
             if model.isStroke { specialized("Stroke & TIA",fields:model.catalog?.stroke ?? [:],order:["event","phase","mechanism","brain","rhythm","cardiac","impact","shunt","pfoimpact","prior","bubblePrior","tee"],values:$model.input.stroke) }
             if model.isPreop { specialized("Perioperative review",fields:model.catalog?.periop ?? [:],order:["operation","timing","risk","cardiac","prior","independent","capacity","overall","ischemia","stresssafe"],values:$model.input.periop) }
+            if !model.contextualTerms.isEmpty {
+                Panel(title:"Terms in this case",icon:"book"){
+                    ForEach(model.contextualTerms){t in
+                        DisclosureGroup(t.term+" — "+t.full){VStack(alignment:.leading,spacing:8){Text(t.definition);Text(t.relevance).font(.subheadline).foregroundStyle(.secondary)}.padding(.vertical,6)}
+                    }
+                    Button("Open full glossary"){model.tab=2}
+                }
+            }
             if model.inpatient {
                 Panel(title:"Site of care",icon:"building.2"){
                     ForEach(["impact","discharge","followup","risk"],id:\.self){k in choice(["impact":"Imaging needed during this admission?","discharge":"Treating team confirms discharge otherwise appropriate?","followup":"Reliable outpatient follow-up arranged?","risk":"Time-critical concerns excluded?"][k] ?? k,selection:Binding(get:{model.input.venue[k,default:""]},set:{model.input.venue[k]=$0;model.invalidate()}),options:["":"Not established","yes":"Yes — verified","no":"No — verified"])}
