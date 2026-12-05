@@ -292,7 +292,52 @@ function matchingTerms9(text){const hay=String(text).toLowerCase();return glossa
 const nativeNames={"valve":"Murmur with critical exertional symptoms","ie":"Suspected infective endocarditis","repeat":"Stable cardiomyopathy — repeat study","bubble":"Unexplained desaturation / shunt","af":"AF before cardioversion","contrast":"Limited LV imaging / contrast","hf":"Suspected new heart failure","murmur":"Symptomatic murmur","other":"Other / multiple clinical questions"};
 for(const p of detailedPathways)nativeNames[p.id]=p.label;
 function nativeCatalog(){return JSON.stringify({pathways:Object.entries(nativeNames).map(([id,label])=>({id,label,facts:(qs[id]||[]).map(x=>({id:x[0],label:x[1],help:x[2]}))})),stroke:strokeLabels,periop:periopLabels,glossary:glossary9,references:refs});}
-function nativeAssess(json,meta){const c=JSON.parse(json);const r=evaluate(c);r.details.venue=recommendVenue8(r,c,c.venue||{});const report=buildAuditReport(r,c,refs,JSON.parse(meta));report.input.verified_venue_fields=c.venue||{};report.input.documented_ecg=c.ecg||'Not documented';report.assessment.site_of_care=r.details.venue;report.site_of_care_evidence={title:refs.bse.title,url:refs.bse.url,locator:'Table 2 — inpatient triage; conservative local research mapping'};return JSON.stringify({result:r,report});}
+
+/* Native 1.1: independent site-of-care and action synthesis; local research policy. */
+function recommendVenue11(r,c,v){
+ const make=(status,why,missing=[],action='Review with the responsible clinician.')=>({status,why,missing,policy:'Research recommendation only. No automatic discharge, referral cancellation or booking.',action});
+ const inpatient=['Inpatient','ICU / CCU','Emergency department'].includes(c.setting);
+ const stress=r.details?.perioperative?.stress;
+ const negative=r.status==='Not routinely indicated';
+ const extraStress=negative&&stress&&stress!=='Not routinely indicated'&&stress!=='Not assessed';
+ if(r.kind==='danger'||c.stability==='unstable'||r.status==='Immediate perioperative team review')return make('Immediate / acute team review','Clinical instability, new neurological symptoms or time-critical surgery override routine triage.',[],'Activate the appropriate acute clinical pathway; do not wait for elective imaging.');
+ if(inpatient&&(v.impact==='yes'||v.timing==='urgent')){
+  if(negative||r.status==='Insufficient information')return make('Priority conflict — clinician review','An inpatient dependency or urgent requirement is reported, but the selected imaging rule is negative or unresolved. Reconcile before changing the order.', ['Identify the specific time-critical imaging question.'],'Contact the treating team; do not defer or cancel.');
+  return make('Inpatient — before decision / discharge','The treating team reports an imaging-dependent decision during this admission or urgent timing.',[],'Coordinate imaging with the responsible inpatient team.');
+ }
+ if(extraStress)return make('Separate ischemia pathway review','Routine resting TTE is not supported by this question; the independent stress-imaging branch is '+stress.toLowerCase()+'. This is not a global no-imaging decision.',r.details.perioperative.stressMissing||[],'Review the ischemia-testing branch with the perioperative team.');
+ if(negative)return make('No routine echo appointment proposed','No incremental routine imaging benefit has been established in this verified, narrow scenario. This does not exclude another indication.',[],'Discuss the rationale with the responsible clinician before changing the request.');
+ if(r.status==='Insufficient information')return make('Clarification required','The main indication is unresolved. Missing information cannot establish that imaging is unnecessary.',r.details.adaptive?.critical||[],'Clarify the decisive facts and reassess. Do not cancel or defer on this basis.');
+ if(!c.setting)return make('Care setting clarification required','The underlying indication can be assessed independently, but location and timing cannot be safely assigned.',['Care setting']);
+ const urgent=['ie','valve','syncope','pericardial','myocarditis','prosthetic'].includes(c.scenario)||/urgent|immediate/i.test(r.priority)||c.stroke?.cardiac==='ie';
+ if(urgent)return make(inpatient?'Inpatient / urgent team review':'Urgent specialist review','The selected pathway contains potentially time-sensitive cardiac findings. A routine outpatient conversion is not supported by this narrow rule.',[],'Ask the responsible specialist to establish timing and any immediate imaging requirement.');
+ if(!inpatient)return make('Outpatient — clinician-directed appointment','Outpatient setting is documented. Schedule according to the specific indication, symptoms and local pathway; no universal deadline is assumed.');
+ if(c.setting!=='Inpatient')return make('Acute-care team determines timing','ICU / CCU and emergency department cases require setting-specific evaluation. No automatic outpatient conversion.');
+ const stroke=['stroke','pfo','stroke_low'].includes(c.scenario), treatment=['preop','preop_sym','af','oncology'].includes(c.scenario);
+ const blockers=[];
+ if(c.stability!=='stable')blockers.push('Confirmed clinical stability');
+ if(v.impact!=='no')blockers.push('No imaging-dependent inpatient management decision');
+ if(v.discharge!=='yes')blockers.push('Treating team confirms discharge otherwise appropriate');
+ if(v.followup!=='yes')blockers.push('Reliable outpatient appointment and follow-up arranged');
+ if(v.risk!=='yes')blockers.push('Time-critical cardiac concerns excluded');
+ if(!['early','routine'].includes(v.timing))blockers.push('Clinician-confirmed outpatient timing');
+ if(stroke&&v.specialty!=='yes')blockers.push('Stroke team confirms remaining etiologic imaging can safely occur after discharge without compromising secondary prevention');
+ if(treatment&&v.specialty!=='yes')blockers.push('Treatment team confirms imaging can occur after discharge without delaying surgery, cardioversion or therapy');
+ if(stroke&&Object.values(r.details.stroke||{}).some(x=>x.status==='Insufficient information'))blockers.push('Resolve independent stroke imaging questions with the stroke team before deferral');
+ if(blockers.length)return make('Inpatient vs outpatient — review required','An outpatient appointment may be considered only when the remaining imaging question can safely be addressed after discharge. Required safeguards have not all been verified.',blockers,'Clarify the listed conditions; retain the referral pending review.');
+ return make(v.timing==='early'?'Consider early outpatient echo':'Consider routine outpatient echo','The imaging indication is retained. The treating team confirms clinical stability, no admission-dependent decision, no time-critical concern, otherwise appropriate discharge and reliable follow-up.'+(stroke||treatment?' The relevant specialist has also confirmed that deferral does not compromise the treatment pathway.':''),[],'Discuss outpatient scheduling with the responsible team. Confirm the appointment and reassess if symptoms change.');
+}
+function nativeSummary11(r,c){
+ const v=r.details.venue;
+ let headline=r.status==='Insufficient information'?'NOT DETAILED — clarify before decision':r.status==='Not routinely indicated'?'NOT ROUTINELY INDICATED':r.status;
+ if(v.status.includes('conflict'))headline='REVIEW REQUIRED — conflicting priorities';
+ else if(v.status==='Immediate / acute team review')headline='IMMEDIATE CLINICAL REVIEW';
+ else if(v.status.startsWith('Consider '))headline=v.status.toUpperCase();
+ else if(v.status==='Separate ischemia pathway review')headline='RESTING TTE NOT ROUTINE — REVIEW STRESS PATHWAY';
+ return {headline,indication:r.status,site:v.status,action:v.action,why:v.why};
+}
+
+function nativeAssess(json,meta){const c=JSON.parse(json);const r=evaluate(c);r.details.venue=recommendVenue11(r,c,c.venue||{});r.details.summary=nativeSummary11(r,c);const report=buildAuditReport(r,c,refs,JSON.parse(meta));report.input.verified_venue_fields=c.venue||{};report.input.documented_ecg=c.ecg||'Not documented';report.assessment.site_of_care=r.details.venue;report.assessment.action_summary=r.details.summary;report.app_version='1.1.0';report.triage_policy_version='1.1.0';report.site_of_care_evidence={title:refs.bse.title,url:refs.bse.url,locator:'Table 2 — inpatient triage; conservative local research mapping'};return JSON.stringify({result:r,report});}
 function nativePrefill(text){return JSON.stringify(extractCandidates8(text));}
 
 function nativeTerms(text){return JSON.stringify(matchingTerms9(text));}
