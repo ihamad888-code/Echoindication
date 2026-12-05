@@ -3,6 +3,12 @@
 
 Open-source, English-only clinical decision support research prototype for adult echocardiography referral assessment. MIT licensed. **Synthetic cases only. Not validated for patient care.**
 
+## Version 0.9 — Clinical glossary
+- 58 English terminology entries covering imaging, ventricular function, stroke, rhythm, perioperative assessment, clinical disease, tests, decision language and evidence governance.
+- Searchable alphabetical glossary, category filter, contextual expandable definitions matched to referral text and selected scenario, and terminology explanations in the assessment screen.
+- Definitions and clinical relevance are educational, not additional decision rules. Related references provide context; not every definition has independent source-level verification.
+- 11 software assertions passed; browser/device verification and clinical validation remain pending.
+
 ## Version 0.8 — Document-assisted capture and care setting
 - Separate conditional inpatient/outpatient timing assessment; no automatic discharge or postponement. Verify stability, current-admission management impact, treating-team agreement and reliable follow-up. Urgent, stroke, procedure-dependent and acute-care pathways require team review.
 - Browser camera and multi-image OCR (up to five JPEG/PNG/WEBP images, English printed text); uses a pinned Tesseract.js CDN script and external engine assets. Synthetic data only. No server-side image processing is intentionally invoked by this browser feature.
