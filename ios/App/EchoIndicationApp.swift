@@ -13,12 +13,13 @@ struct Catalog: Codable {
     let pathways: [Pathway]; let stroke: [String:[String:String]]; let periop: [String:[String:String]]; let glossary: [Term]; let references: [String:Reference]
 }
 struct Branch: Codable { let status: String; let why: String; let missing: [String] }
-struct Venue: Codable { let status: String; let why: String; let missing: [String]; let policy: String }
+struct Venue: Codable { let status: String; let why: String; let missing: [String]; let policy: String; let action: String }
+struct ActionSummary: Codable { let headline: String; let indication: String; let site: String; let action: String; let why: String }
 struct Adaptive: Codable { let completeness: String; let critical: [String]; let additional: [String] }
 struct Stress: Codable { let stress: String; let stressWhy: String; let stressMissing: [String] }
 struct Details: Codable {
     let confirmed: [String]; let missing: [String]; let reason: String; let priorityReason: String; let pre: String; let sequence: String; let override: String
-    let adaptive: Adaptive; let venue: Venue; let stroke: [String:Branch]?; let perioperative: Stress?
+    let adaptive: Adaptive; let venue: Venue; let summary: ActionSummary; let stroke: [String:Branch]?; let perioperative: Stress?
 }
 struct Decision: Codable {
     let status: String; let kind: String; let priority: String; let modality: String; let adjunct: String; let rationale: String; let questions: [String]; let refs: [String]; let details: Details
@@ -77,7 +78,7 @@ enum EngineFailure: LocalizedError {
         captureToken = UUID(); busy = false; input = CaseInput(); age = ""; note = ""; capture = nil; approved = false; result = nil; problem = ""; step = scan ? 1 : 0; tab = 1
     }
     func setPath(_ id: String) {
-        if input.scenario != id { input.scenario = id; input.facts = []; input.stroke = [:]; input.periop = [:]; invalidate() }
+        if input.scenario != id { input.scenario = id; input.facts = []; input.stroke = [:]; input.periop = [:]; input.venue = [:]; invalidate() }
     }
     func sample() {
         start(scan: true); consent = true
@@ -220,7 +221,7 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:18) {
-                Hero(eyebrow:"Research edition · 1.0",title:"Clinical insight,\nwith a reason.",subtitle:"Structured, evidence-linked support for echocardiography referral review.")
+                Hero(eyebrow:"Research edition · 1.1",title:"Clinical insight,\nwith a reason.",subtitle:"Structured, evidence-linked support for echocardiography referral review.")
                 if model.catalog == nil { Text(model.problem).foregroundStyle(.red) }
                 action("New assessment","Start a guided clinical review","stethoscope"){model.start()}
                 action("Scan a referral","On-device text recognition","doc.viewfinder"){model.start(scan:true)}
@@ -330,6 +331,9 @@ struct AssessView: View {
             if model.inpatient {
                 Panel(title:"Site of care",icon:"building.2"){
                     ForEach(["impact","discharge","followup","risk"],id:\.self){k in choice(["impact":"Imaging needed during this admission?","discharge":"Treating team confirms discharge otherwise appropriate?","followup":"Reliable outpatient follow-up arranged?","risk":"Time-critical concerns excluded?"][k] ?? k,selection:Binding(get:{model.input.venue[k,default:""]},set:{model.input.venue[k]=$0;model.invalidate()}),options:["":"Not established","yes":"Yes — verified","no":"No — verified"])}
+                    if model.isStroke || model.isPreop || ["af","oncology"].contains(model.input.scenario) {
+                        choice("Specialist confirms safe outpatient deferral without delaying treatment or secondary prevention?",selection:Binding(get:{model.input.venue["specialty",default:""]},set:{model.input.venue["specialty"]=$0;model.invalidate()}),options:["":"Not established","yes":"Yes — specialist verified","no":"No"])
+                    }
                     choice("Clinician-confirmed timing",selection:Binding(get:{model.input.venue["timing",default:""]},set:{model.input.venue["timing"]=$0;model.invalidate()}),options:["":"Not established","early":"Early follow-up","routine":"Routine","urgent":"Urgent / before discharge"])
                 }
             }
@@ -365,11 +369,17 @@ struct AssessView: View {
 struct ResultView: View {
     let report:SavedReport; let catalog:Catalog?
     @AppStorage("compactReport") private var compact = false
+    @State private var pdfURL: URL?
+    @State private var showPDF = false
+    @State private var pdfError = ""
     var r:Decision {report.result}
     var statusColor:Color {r.kind=="danger" ? .red : r.kind=="ok" ? .green : r.kind=="warn" ? .orange : .secondary}
     var body: some View {
         VStack(alignment:.leading,spacing:15){
-            Hero(eyebrow:"Unsigned research draft",title:r.status,subtitle:r.modality,symbol:r.kind=="ok" ? "checkmark.seal" : "list.bullet.clipboard")
+            Hero(eyebrow:"Clinical recommendation · research draft",title:r.details.summary.headline,subtitle:r.details.summary.site,symbol:r.kind=="ok" ? "checkmark.seal" : "list.bullet.clipboard")
+            Panel(title:"At a glance",icon:"arrow.turn.down.right"){Text("Indication: "+r.status).font(.headline).foregroundStyle(statusColor);Text("Study: "+r.modality);Text("Timing: "+r.details.summary.site);Divider();Text("Recommended next action").font(.subheadline.bold()).foregroundStyle(ocean);Text(r.details.summary.action).font(.body)}
+            Button { do { pdfURL = try ClinicalPDF.make(report); showPDF = true; pdfError = "" } catch { pdfError = "PDF could not be created: "+error.localizedDescription } } label:{Label("View & share clinical PDF",systemImage:"doc.richtext").font(.headline).frame(maxWidth:.infinity).padding(.vertical,6)}.buttonStyle(.borderedProminent)
+            if !pdfError.isEmpty{Text(pdfError).foregroundStyle(.red).font(.caption)}
             Text(r.details.adaptive.completeness).font(.subheadline.weight(.semibold)).foregroundStyle(statusColor)
             Panel(title:"Modality & priority",icon:"waveform.path.ecg"){Text(r.modality).font(.title3.bold());Text(r.adjunct);Text(r.priority).font(.subheadline).foregroundStyle(.secondary)}
             if let branches=r.details.stroke {Panel(title:"Independent imaging decisions",icon:"square.stack"){ForEach(["TTE","Bubble study","TEE"],id:\.self){key in if let b=branches[key]{VStack(alignment:.leading,spacing:6){Text(key).font(.headline);Text(b.status).font(.subheadline.bold());Text(b.why).font(.subheadline);ForEach(b.missing,id:\.self){Text($0).font(.caption).foregroundStyle(.secondary)}};Divider()}}}}
@@ -385,7 +395,7 @@ struct ResultView: View {
             Panel(title:"Governance",icon:"shield"){Text(medicalNotice).font(.caption);Text("Report ID: "+report.id).font(.caption2).textSelection(.enabled)}
             ShareLink(item:report.shareText){Label("Share full research report",systemImage:"square.and.arrow.up").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent)
             ShareLink(item:report.json){Label("Share JSON",systemImage:"doc.text").frame(maxWidth:.infinity)}.buttonStyle(.bordered)
-        }
+        }.sheet(isPresented:$showPDF){if let url=pdfURL{PDFReportPreview(url:url)}}
     }
 }
 struct GlossaryView: View {
@@ -439,11 +449,11 @@ struct SettingsView: View {
             Section("Image capture"){Toggle("Enable camera and photos",isOn:$scanEnabled);LabeledContent("OCR",value:"Apple Vision");LabeledContent("Processing",value:"On device")}
             Section("Legal & safety"){
                 NavigationLink("Medical disclaimer"){ScrollView{Text(medicalNotice).padding()}.navigationTitle("Medical notice")}
-                NavigationLink("Data handling"){ScrollView{Text("Use synthetic documents only. Image text is recognized locally. Reports are kept in session memory until closure or clearing; preferences persist. Shared exports leave the app at your direction. No authenticated clinical record or certified audit log is provided.").padding()}.navigationTitle("Data handling")}
+                NavigationLink("Data handling"){ScrollView{Text("Use synthetic documents only. Image text is recognized locally. Reports are kept in session memory until closure or clearing; preferences persist. Generated PDF files are temporarily stored on the device for preview and sharing. Shared exports leave the app at your direction. No authenticated clinical record or certified audit log is provided.").padding()}.navigationTitle("Data handling")}
                 Button("Clear session reports and case",role:.destructive){clear=true}
             }
             Section("About"){
-                LabeledContent("App version",value:"1.0.0")
+                LabeledContent("App version",value:"1.1.0")
                 LabeledContent("Clinical ruleset",value:"0.9.0")
                 LabeledContent("Validation",value:"Research only")
                 Link("Project & support",destination:URL(string:"https://github.com/ihamad888-code/Echoindication")!)
