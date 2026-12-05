@@ -17,6 +17,22 @@ targets:
       - path: App/Web
         type: folder
         buildPhase: resources
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: EchoIndication
+        NSCameraUsageDescription: Capture synthetic referrals for on-device text recognition.
+        NSPhotoLibraryUsageDescription: Select synthetic referral images for local recognition.
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ihamad888.echoindication
