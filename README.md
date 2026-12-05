@@ -3,6 +3,12 @@
 
 Open-source, English-only clinical decision support research prototype for adult echocardiography referral assessment. MIT licensed. **Synthetic cases only. Not validated for patient care.**
 
+## Version 0.6 — Stroke / TIA imaging decisions
+- Dedicated neurocardiac assessment with 12 fields: event type, clinical phase, mechanism, brain/vascular imaging, rhythm assessment, residual cardiac question and management impact, independent shunt question and impact, prior TTE, prior shunt testing and actionable TEE target.
+- Independent standard TTE, agitated saline and TEE appropriateness, with explicit reasons and missing information. Acute neurological symptoms override elective imaging. Age over 60 is not an automatic exclusion for shunt assessment; TIA is not a proven PFO closure indication.
+- References: Canadian Stroke Best Practices section 2.4B, AHA/ASA 2021 secondary prevention and 2026 acute ischemic stroke guidance, ESO 2024 PFO guideline, ASE 2016 cardiac source of embolism.
+- 21 synthetic software regression scenarios passed; run `node tests/stroke.test.cjs`. No clinical validation or live browser/device verification implied.
+
 ## Version 0.5 — Perioperative assessment
 - Dedicated English-only noncardiac surgery form with procedure examples, clinician-confirmed procedural risk, urgency, cardiac findings, prior echo, independent imaging indication, functional capacity and validated overall risk.
 - Separate resting TTE and ischemia/stress assessment; surgical risk alone does not establish a resting TTE indication. Emergency and urgent surgery require team-directed care, not routine imaging delays.
