@@ -259,3 +259,24 @@ const cases=[
 for(const [name,input,status] of cases){const {result:r,report}=JSON.parse(run.assess(JSON.stringify(input),JSON.stringify({"id":"test","time":"2026-12-06T00:00:00Z"})));assert.equal(r.status,status,name);for(const k of ['status','kind','priority','modality','adjunct','rationale'])assert.equal(typeof r[k],'string');for(const k of ['reason','priorityReason','pre','sequence','override'])assert.equal(typeof r.details[k],'string');assert.ok(r.details.venue.status&&r.details.adaptive.completeness&&report.report_id);}
 assert.equal(run.catalog.glossary.length,58);assert.equal(run.catalog.pathways.length,28);
 console.log('Native adapter checks passed');
+
+const base={age:60,setting:"Inpatient",stability:"stable",prior:"none",scenario:"htn",facts:["htn_bp","htn_value"],venue:{impact:"no",discharge:"yes",followup:"yes",risk:"yes",timing:"routine"},stroke:{},periop:{}};
+const stroke={...base,scenario:"stroke",facts:[],stroke:{event:"ischemic",phase:"workup",mechanism:"embolic",brain:"yes",rhythm:"noaf",cardiac:"general",impact:"yes",shunt:"yes",pfoimpact:"yes",prior:"none",bubblePrior:"none",tee:"no"}};
+const triageCases=[
+ ["stable inpatient",base,"Consider routine outpatient echo"],
+ ["early",{...base,venue:{...base.venue,timing:"early"}},"Consider early outpatient echo"],
+ ["missing followup",{...base,venue:{...base.venue,followup:""}},"Inpatient vs outpatient — review required"],
+ ["dependency",{...base,venue:{...base.venue,impact:"yes"}},"Inpatient — before decision / discharge"],
+ ["unstable",{...base,stability:"unstable"},"Immediate / acute team review"],
+ ["urgent IE",{...base,scenario:"ie",facts:["suspicion"]},"Inpatient / urgent team review"],
+ ["negative",{...base,scenario:"htn_low",facts:["htnl_stable","htnl_no"]},"No routine echo appointment proposed"],
+ ["conflict",{...base,scenario:"htn_low",facts:["htnl_stable","htnl_no"],venue:{...base.venue,impact:"yes"}},"Priority conflict — clinician review"],
+ ["ICU",{...base,setting:"ICU / CCU"},"Acute-care team determines timing"],
+ ["missing facts",{...base,facts:[]},"Clarification required"],
+ ["stroke no approval",stroke,"Inpatient vs outpatient — review required"],
+ ["stroke approved",{...stroke,venue:{...stroke.venue,specialty:"yes"}},"Consider routine outpatient echo"],
+ ["stroke unresolved",{...stroke,stroke:{...stroke.stroke,tee:""},venue:{...stroke.venue,specialty:"yes"}},"Inpatient vs outpatient — review required"],
+ ["separate stress",{...base,scenario:"preop",periop:{operation:"vascular",timing:"elective",risk:"high",cardiac:"stable",prior:"none",independent:"no",capacity:"poor",overall:"elevated",ischemia:"yes",stresssafe:"yes"}},"Separate ischemia pathway review"]
+];
+for(const [name,c,want] of triageCases){const {result:r,report}=JSON.parse(run.assess(JSON.stringify(c),JSON.stringify({id:"test",time:"2026-12-06T00:00:00Z"})));assert.equal(r.details.venue.status,want,name);assert.ok(r.details.summary.action,name);assert.equal(report.assessment.action_summary.action,r.details.summary.action);}
+console.log(triageCases.length+" site-of-care and report summary checks passed");
