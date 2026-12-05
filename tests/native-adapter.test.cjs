@@ -257,7 +257,7 @@ const cases=[
   ]
 ];
 for(const [name,input,status] of cases){const {result:r,report}=JSON.parse(run.assess(JSON.stringify(input),JSON.stringify({"id":"test","time":"2026-12-06T00:00:00Z"})));assert.equal(r.status,status,name);for(const k of ['status','kind','priority','modality','adjunct','rationale'])assert.equal(typeof r[k],'string');for(const k of ['reason','priorityReason','pre','sequence','override'])assert.equal(typeof r.details[k],'string');assert.ok(r.details.venue.status&&r.details.adaptive.completeness&&report.report_id);}
-assert.equal(run.catalog.glossary.length,58);assert.equal(run.catalog.pathways.length,28);
+assert.equal(run.catalog.glossary.length,74);assert.equal(run.catalog.pathways.length,28);
 console.log('Native adapter checks passed');
 
 const base={age:60,setting:"Inpatient",stability:"stable",prior:"none",scenario:"htn",facts:["htn_bp","htn_value"],venue:{impact:"no",discharge:"yes",followup:"yes",risk:"yes",timing:"routine"},stroke:{},periop:{}};
@@ -280,3 +280,16 @@ const triageCases=[
 ];
 for(const [name,c,want] of triageCases){const {result:r,report}=JSON.parse(run.assess(JSON.stringify(c),JSON.stringify({id:"test",time:"2026-12-06T00:00:00Z"})));assert.equal(r.details.venue.status,want,name);assert.ok(r.details.summary.action,name);assert.equal(report.assessment.action_summary.action,r.details.summary.action);}
 console.log(triageCases.length+" site-of-care and report summary checks passed");
+
+const classificationCases=[
+ ["may",base,"May be appropriate"],
+ ["unknown",{...base,facts:[]},"Not detailed"],
+ ["pediatric",{...base,age:12},"Outside scope"],
+ ["pediatric emergency",{...base,age:12,stability:"unstable"},"Immediate clinical review"],
+ ["cardiac surgery",{...base,scenario:"preop",periop:{operation:"cardiac"}},"Not applicable"],
+ ["cardiac urgent",{...base,scenario:"preop",periop:{operation:"cardiac",timing:"emergency"}},"Immediate clinical review"],
+ ["negative",{...base,scenario:"htn_low",facts:["htnl_stable","htnl_no"]},"Not routinely indicated"],
+ ["repeat",{...base,scenario:"repeat",prior:"normal",facts:["stable","surveillance"]},"No routine repeat required"]
+];
+for(const [name,c,want] of classificationCases){const {result:r,report}=JSON.parse(run.assess(JSON.stringify(c),JSON.stringify({id:"test",time:"2026-12-06T00:00:00Z"})));assert.equal(r.details.summary.classification,want,name);assert.equal(report.assessment.action_summary.classification,want);assert.ok(r.details.summary.classificationReason);if(["Not applicable","Outside scope"].includes(want)){assert.equal(r.details.venue.status,"Specialty pathway review");assert.equal(r.refs.length,0);}}
+console.log(classificationCases.length+" decision classification checks passed");
