@@ -3,6 +3,12 @@
 
 Open-source, English-only clinical decision support research prototype for adult echocardiography referral assessment. MIT licensed. **Synthetic cases only. Not validated for patient care.**
 
+## Version 0.8 — Document-assisted capture and care setting
+- Separate conditional inpatient/outpatient timing assessment; no automatic discharge or postponement. Verify stability, current-admission management impact, treating-team agreement and reliable follow-up. Urgent, stroke, procedure-dependent and acute-care pathways require team review.
+- Browser camera and multi-image OCR (up to five JPEG/PNG/WEBP images, English printed text); uses a pinned Tesseract.js CDN script and external engine assets. Synthetic data only. No server-side image processing is intentionally invoked by this browser feature.
+- Conservative text-pattern candidate matching prefills supported structured fields and displays exact source text; no inference from missing text. ECG normal does not exclude AF. Conflict detection and reviewer confirmation required. Not comprehensive natural-language understanding.
+- Site-of-care rationale included in printable research output and JSON. 24 synthetic rule/field assertions passed; browser OCR and iPhone operation not yet independently tested.
+
 ## Version 0.7 — Traceable decision reports
 - Separates decision-critical missing information from supplementary context and unresolved independent imaging questions. A positive narrow rule is not blocked solely by missing care setting; scheduling remains unassigned.
 - Each generated research report includes a local ID, UTC device timestamp, rule/version, verified structured inputs, rationale, follow-up and independent clinician-review fields.
