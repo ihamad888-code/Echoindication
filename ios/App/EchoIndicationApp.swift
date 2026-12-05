@@ -24,7 +24,9 @@ struct Stress: Codable { let stress: String; let stressWhy: String; let stressMi
 struct Details: Codable {
     let confirmed: [String]; let missing: [String]; let reason: String; let priorityReason: String; let pre: String; let sequence: String; let override: String
     let adaptive: Adaptive; let venue: Venue; let summary: ActionSummary; let stroke: [String:Branch]?; let perioperative: Stress?
+    let trigger: String?
 }
+struct FormConstraints: Codable { let disabled: [String:[String]]; let inactive: [String:String]; let notes: [String] }
 struct Decision: Codable {
     let status: String; let kind: String; let priority: String; let modality: String; let adjunct: String; let rationale: String; let questions: [String]; let refs: [String]; let details: Details
 }
@@ -50,7 +52,7 @@ enum EngineFailure: LocalizedError {
 }
 enum ToolRoute: Hashable { case surveillance, reference, ctrcd }
 
-let appVersion = "2.0.0"
+let appVersion = "2.0.1"
 let medicalNotice = "EchoIndication is an educational and research decision-support prototype. It does not replace physician judgment, direct patient evaluation, official guidelines or institutional policy. A qualified clinician must independently review every output. Do not use it for real patient care, referral rejection, discharge authorization or urgent clinical decisions. Use synthetic data only."
 
 // MARK: - App model
@@ -146,7 +148,7 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
                 if c.field.hasPrefix("po_"), isPreop { let k = String(c.field.dropFirst(3)); if input.periop[k, default: ""].isEmpty { input.periop[k] = c.value } }
             }
         }
-        invalidate(); step = 0; Haptics.tap()
+        enforceConstraints(); invalidate(); step = 0; Haptics.tap()
     }
     var contextualTerms: [Term] {
         let text = note + " " + (pathway?.label ?? "")
@@ -168,6 +170,27 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
             result = saved; reports.insert(saved, at: 0); step = 4; problem = ""
             if decision.kind == "danger" || decision.status == "Insufficient information" { Haptics.warning() } else { Haptics.success() }
         } catch { problem = error.localizedDescription; result = nil }
+    }
+
+    // Form consistency: conflicting options are removed, non-applicable fields are locked and cleared.
+    func constraints(_ form: String, _ values: [String: String]) -> FormConstraints? {
+        let payload: [String: Any] = ["form": form, "values": values]
+        guard let raw = try? call("nativeConstraints", [json(payload)]) else { return nil }
+        return try? decode(FormConstraints.self, raw)
+    }
+    private func cleaned(_ values: [String: String], _ k: FormConstraints) -> [String: String] {
+        var out = values
+        for f in k.inactive.keys { out[f] = nil }
+        for (f, opts) in k.disabled { if let cur = out[f], opts.contains(cur) { out[f] = nil } }
+        return out
+    }
+    func enforceConstraints() {
+        for _ in 0..<3 {
+            var changed = false
+            if let k = constraints("stroke", input.stroke) { let c = cleaned(input.stroke, k); if c != input.stroke { input.stroke = c; changed = true } }
+            if let k = constraints("periop", input.periop) { let c = cleaned(input.periop, k); if c != input.periop { input.periop = c; changed = true } }
+            if !changed { break }
+        }
     }
 
     // Tools

@@ -4,8 +4,7 @@ struct ResultView: View {
     @ObservedObject var model: AppModel
     let report: SavedReport
     @AppStorage("compactReport") private var compact = false
-    @State private var pdfURL: URL?
-    @State private var showPDF = false
+    @State private var pdf: PDFItem?
     @State private var pdfError = ""
     var r: Decision { report.result }
     var color: Color { kindColor(r.kind) }
@@ -14,6 +13,11 @@ struct ResultView: View {
         VStack(alignment: .leading, spacing: 15) {
             header
             StatusBanner(kind: r.kind, title: r.details.summary.classification, detail: r.details.summary.classificationReason)
+            if let trigger = r.details.trigger {
+                Label(trigger, systemImage: "bolt.trianglebadge.exclamationmark.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Brand.coral)
+                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Brand.coral.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
             keyFacts
             Panel(title: "Recommended next action", icon: "arrow.turn.down.right") {
                 Text(r.details.summary.action)
@@ -66,7 +70,7 @@ struct ResultView: View {
                 ShareLink(item: report.json) { Label("JSON", systemImage: "curlybraces").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
             }
         }
-        .sheet(isPresented: $showPDF) { if let url = pdfURL { PDFReportPreview(url: url) } }
+        .sheet(item: $pdf) { item in PDFReportPreview(url: item.url) }
     }
 
     var header: some View {
@@ -126,7 +130,9 @@ struct ResultView: View {
         }
     }
     func makePDF() {
-        do { pdfURL = try ClinicalPDF.make(report); showPDF = true; pdfError = "" }
+        do { let url = try ClinicalPDF.make(report); pdf = PDFItem(url: url); pdfError = "" }
         catch { pdfError = "PDF could not be created: " + error.localizedDescription }
     }
 }
+
+struct PDFItem: Identifiable { let id = UUID(); let url: URL }

@@ -386,7 +386,7 @@ function nativeTerms(text){return JSON.stringify(matchingTerms9(text));}
    - Echo severity reference cards (ASE/EACVI, ACC/AHA, ESC/ERS).
    - Cancer-therapy related cardiac dysfunction classifier (ESC 2022).
 =============================================================================== */
-const APP_VERSION_2='2.0.0', RULESET_VERSION_2='2.0.0';
+const APP_VERSION_2='2.0.1', RULESET_VERSION_2='2.0.1';
 Object.assign(refs,{
  acs2025:{title:'ACC / AHA / ACEP / NAEMSP / SCAI · Acute coronary syndromes',year:'2025 · guideline',url:'https://doi.org/10.1161/CIR.0000000000001309',note:'LV function assessment and mechanical complications after acute MI.'},
  vhd2020:{title:'ACC / AHA · Valvular heart disease',year:'2020 · guideline',url:'https://doi.org/10.1161/CIR.0000000000000923',note:'Stages of valve disease and surveillance imaging intervals.'},
@@ -509,3 +509,76 @@ glossary9.push(...[
  {term:'PPCM',full:'Peripartum cardiomyopathy',category:'Clinical disease',definition:'LV systolic dysfunction (usually LVEF <45%) presenting towards the end of pregnancy or in the months after delivery without another cause.',relevance:'New dyspnoea late in pregnancy or postpartum warrants prompt echo.',ref:'pregnancy2025',aliases:['peripartum','ppcm']},
  {term:'Bioprosthetic SVD',full:'Structural valve deterioration',category:'Imaging',definition:'Progressive degeneration of a bioprosthetic valve causing stenosis or regurgitation.',relevance:'Drives periodic surveillance of surgical and transcatheter bioprostheses.',ref:'vhd2020',aliases:['svd','tavi','savr','bioprosthesis']}
 ]);
+
+/* ---------- 2.0.1 Form consistency: conflicting options are locked ---------- */
+// Returns, for a structured form, the options that conflict with current answers
+// (removed from the picker) and fields that do not apply (locked and cleared).
+function constraintsFor(form,v){
+ const disabled={},inactive={},notes=[];
+ const off=(f,opts,why)=>{disabled[f]=[...new Set([...(disabled[f]||[]),...opts])];if(why&&!notes.includes(why))notes.push(why);};
+ const lock=(fields,why)=>{for(const f of fields)if(!inactive[f])inactive[f]=why;};
+ if(form==='stroke'){
+  const all=['event','phase','mechanism','brain','rhythm','cardiac','impact','shunt','pfoimpact','prior','bubblePrior','tee'];
+  if(v.event==='suspected'||v.phase==='acute'){
+   lock(all.filter(f=>f!=='event'&&f!=='phase'),'Not needed — acute stroke pathway takes precedence over echo.');
+   if(v.event==='suspected')off('phase',['workup','followup'],'Suspected / new symptoms are an acute presentation; a stable phase cannot be selected.');
+  }
+  if((v.phase==='workup'||v.phase==='followup')&&v.event!=='suspected')off('event',['suspected'],'A stable phase excludes “suspected / new symptoms”. Choose the confirmed event.');
+  if(v.event==='hemorrhage'){
+   off('mechanism',['embolic','lacunar','large','af'],'Ischaemic mechanisms do not apply to haemorrhagic stroke.');
+   lock(['shunt','pfoimpact','bubblePrior'],'Not applicable — PFO / shunt assessment relates to ischaemic events.');
+  }
+  if(['lacunar','large','af','other'].includes(v.mechanism))off('cardiac',['general'],'An established mechanism conflicts with an “unexplained embolic source”.');
+  if(v.cardiac==='general')off('mechanism',['lacunar','large','af','other'],'An unexplained embolic source conflicts with an established mechanism.');
+  if(v.mechanism==='af')off('rhythm',['noaf'],'AF-related mechanism requires documented AF.');
+  if(v.rhythm==='af')off('mechanism',['embolic'],'Documented AF excludes embolic stroke of undetermined source.');
+  if(v.cardiac==='none')off('impact',['yes'],'No remaining cardiac question cannot change management.');
+  if(v.impact==='yes')off('cardiac',['none'],'A management-changing result needs a specific cardiac question.');
+  if(v.shunt==='no')off('pfoimpact',['yes'],'Without a shunt question, a PFO result cannot change management.');
+  if(v.pfoimpact==='yes')off('shunt',['no'],'A management-relevant PFO result implies an actionable shunt question.');
+  if(v.cardiac==='ie')lock(['tee'],'TEE is assessed automatically when endocarditis is suspected.');
+ }
+ if(form==='periop'){
+  const all=['operation','timing','risk','cardiac','prior','independent','capacity','overall','ischemia','stresssafe'];
+  if(v.operation==='cardiac')lock(all.filter(f=>!['operation','timing','cardiac'].includes(f)),'Not applicable — cardiac surgery uses a separate pathway. Urgency and acute findings still apply.');
+  else if(v.timing==='emergency'||v.cardiac==='acute')lock(all.filter(f=>!['operation','timing','cardiac'].includes(f)),'Not needed — emergency care must not wait for routine testing.');
+  else{
+   if(v.risk==='low'||v.overall==='low'||v.capacity==='good')lock(['ischemia','stresssafe'],'Not needed — low risk or adequate functional capacity does not support routine stress testing.');
+   if(v.risk==='low')off('overall',['elevated'],null);
+   if(v.ischemia==='no')lock(['stresssafe'],'Not needed — ischaemia testing would not change management.');
+   if(['lv','valve'].includes(v.cardiac))lock(['independent'],'Not needed — the new finding is itself the indication.');
+  }
+ }
+ for(const f of Object.keys(inactive))delete disabled[f];
+ return {disabled,inactive,notes};
+}
+function nativeConstraints(json){const s=JSON.parse(json||'{}');return JSON.stringify(constraintsFor(s.form,s.values||{}));}
+
+/* ---------- 2.0.1 Explainability: trigger line, de-duplicated rationale, readable findings ---------- */
+const strokeFieldNames2={event:'Neurological event',phase:'Clinical phase',mechanism:'Stroke mechanism',brain:'Brain / vascular imaging reviewed',rhythm:'Rhythm assessment',cardiac:'Cardiac question',impact:'Cardiac imaging changes management',shunt:'Actionable shunt question',pfoimpact:'PFO result changes management',prior:'Prior echo relevance',bubblePrior:'Prior bubble study',tee:'Actionable TEE target'};
+function overrideTrigger2(c){
+ if(c.stability==='unstable')return 'Clinical stability = Unstable / acute red flags';
+ const s=c.stroke||{},p=c.periop||{};
+ if(strokeKeys.includes(c.scenario)){
+  if(s.event==='suspected')return 'Neurological event = Suspected / new stroke symptoms';
+  if(s.phase==='acute')return 'Clinical phase = Acute treatment / new or worsening symptoms';
+ }
+ if(['preop','preop_sym'].includes(c.scenario)){
+  if(p.cardiac==='acute')return 'Cardiovascular findings = Acute cardiac concern';
+  if(p.timing==='emergency')return 'Surgical timing = Emergency / urgent';
+ }
+ return null;
+}
+const nativeAssess201=nativeAssess;
+nativeAssess=function(json,meta){
+ const c=JSON.parse(json);
+ // Clear answers that do not apply, so locked fields never influence the decision.
+ for(const [form,key] of [['stroke','stroke'],['periop','periop']]){const vals=c[key]||{};const k=constraintsFor(form,vals);for(const f of Object.keys(k.inactive))delete vals[f];for(const [f,opts] of Object.entries(k.disabled))if(opts.includes(vals[f]))delete vals[f];c[key]=vals;}
+ const o=JSON.parse(nativeAssess201(JSON.stringify(c),meta)),r=o.result,d=r.details;
+ const trig=overrideTrigger2(c);
+ if(trig&&r.kind==='danger')d.trigger='Triggered by: '+trig;
+ if(d.stroke){const whys=[...new Set(Object.values(d.stroke).map(b=>b.why))];if(whys.length===1)r.rationale=whys[0];}
+ d.confirmed=(d.confirmed||[]).map(x=>{const m=/^([A-Za-z]+): (.*)$/.exec(x);return m&&strokeFieldNames2[m[1]]?strokeFieldNames2[m[1]]+': '+m[2]:x;});
+ if(d.trigger)o.report.override_trigger=d.trigger;
+ return JSON.stringify(o);
+};
