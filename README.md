@@ -3,7 +3,14 @@
 
 Open-source, English-only clinical decision support research prototype for adult echocardiography referral assessment. MIT licensed. **Synthetic cases only. Not validated for patient care.**
 
-## Version 0.3
+## Version 0.4 — Explainable decision support
+- 27 narrow adult clinical pathways plus emergency override. New pathways include ischemic stroke/TIA, PFO, selected low-yield stroke referrals, perioperative assessment, syncope, palpitations, cardio-oncology, pulmonary hypertension, pericardial disease, stress imaging, hypertension, HCM, prosthetic valves, aortopathy, confirmed PE and suspected myocarditis.
+- Decision trace identifies the specific verified findings, missing prerequisites, decision rationale, urgency rationale, prior or parallel investigations, modality sequencing and reassessment triggers. Unconfirmed findings are never interpreted as absent.
+- Evidence references are selected and versioned; clinical timing, alternative tests and procedural suitability require clinician review.
+- 65 synthetic software assertions passed, including missing-data and emergency override scenarios; run `node tests/explainability.test.cjs`. Not a clinical validation study.
+- The web version remains manual/rule-based unless the optional local AI service is running. Use synthetic cases only.
+
+## Version 0.3 foundation
 - Responsive landing page and clinical workspace, persistent light/dark theme, visual identity and GitHub navigation.
 - Manual referral entry, sample image preview, local English OCR and optional local LLM extraction with exact source excerpts, explicit negation, uncertainty and timing categories.
 - Human verification of clinical stability, referral question and relevant facts is mandatory. Model output never sets decision fields or confirms findings.
@@ -31,7 +38,7 @@ Fourteen synthetic software regression cases passed against the v0.3 rule functi
 Curated sources include BSE/BHVS 2022 and correction; BHVS 2025 valve disease; ESC 2023 infective endocarditis; ACC/AHA/ACCP/HRS 2023 atrial fibrillation; AHA/ACC/HFSA 2022 heart failure; ASE 2018 and EACVI 2017 ultrasound enhancement recommendations. See the searchable Evidence library. These are selected sources, not a comprehensive or continuously updated guideline corpus. Verify current guidance and local protocols before clinical use.
 
 ## Roadmap
-- Expand and independently review clinical pathways, including stress echo, stroke/PFO and surveillance intervals; handle competing clinical questions.
+- Independently review and expand the new stress echo, stroke/PFO and other pathways; add disease-specific surveillance intervals, adult congenital disease, device and postoperative protocols, and competing clinical questions.
 - Validate image OCR and local medical-language models; assess negation, temporality, extraction errors and missing information. Add PDF parsing and accessibility improvements.
 - Conduct independent clinician review, retrospective and prospective validation with appropriate approvals, privacy/security and regulatory assessment before real-patient use.
 - Invite clinicians and developers to contribute tests, translations of clinical concepts into reviewed rules, and documentation.
