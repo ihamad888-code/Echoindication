@@ -3,6 +3,11 @@
 
 Open-source, English-only clinical decision support research prototype for adult echocardiography referral assessment. MIT licensed. **Synthetic cases only. Not validated for patient care.**
 
+## Version 0.5 — Perioperative assessment
+- Dedicated English-only noncardiac surgery form with procedure examples, clinician-confirmed procedural risk, urgency, cardiac findings, prior echo, independent imaging indication, functional capacity and validated overall risk.
+- Separate resting TTE and ischemia/stress assessment; surgical risk alone does not establish a resting TTE indication. Emergency and urgent surgery require team-directed care, not routine imaging delays.
+- Based on ACC/AHA 2024 perioperative guidance and ESC 2022 procedure-risk examples. Examples are not automatic classifications. 14 additional synthetic rule assertions passed; no clinical validation or browser/device verification implied.
+
 ## Version 0.4 — Explainable decision support
 - 27 narrow adult clinical pathways plus emergency override. New pathways include ischemic stroke/TIA, PFO, selected low-yield stroke referrals, perioperative assessment, syncope, palpitations, cardio-oncology, pulmonary hypertension, pericardial disease, stress imaging, hypertension, HCM, prosthetic valves, aortopathy, confirmed PE and suspected myocarditis.
 - Decision trace identifies the specific verified findings, missing prerequisites, decision rationale, urgency rationale, prior or parallel investigations, modality sequencing and reassessment triggers. Unconfirmed findings are never interpreted as absent.
