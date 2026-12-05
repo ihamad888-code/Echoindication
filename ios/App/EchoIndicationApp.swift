@@ -48,6 +48,7 @@ enum EngineFailure: LocalizedError {
     @Published var note = ""
     @Published var consent = false
     @Published var capture: Capture?
+    private var capturedNote = ""
     @Published var approved = false
     @Published var result: SavedReport?
     @Published var reports: [SavedReport] = []
@@ -85,16 +86,16 @@ enum EngineFailure: LocalizedError {
     }
     func prefill() {
         guard consent else { problem = "Confirm synthetic data only before importing."; return }
-        do { capture = try decode(Capture.self, call("nativePrefill", [note])); invalidate(); problem = "" } catch { problem = error.localizedDescription }
+        do { capture = try decode(Capture.self, call("nativePrefill", [note])); capturedNote = note; invalidate(); problem = "" } catch { problem = error.localizedDescription }
     }
     func applyCandidates() {
-        guard consent, let capture else { return }
+        guard consent, capturedNote == note, let capture else { problem = "The note changed. Extract candidate fields again."; return }
         let items = capture.candidates.sorted { ($0.field == "scenario" ? 0 : 1) < ($1.field == "scenario" ? 0 : 1) }
         for c in items where !capture.conflicts.contains(c.field) {
             switch c.field {
             case "age": if age.isEmpty { age = c.value }
             case "scenario": if input.scenario.isEmpty { setPath(c.value) }
-            case "setting": if input.setting.isEmpty { input.setting = c.value }
+            case "setting": if input.setting.isEmpty { input.setting = c.value; input.venue = [:] }
             case "stability": if input.stability == "unknown" { input.stability = c.value }
             case "prior": if input.prior == "unknown" { input.prior = c.value }
             case "ecg8": if input.ecg.isEmpty { input.ecg = c.value }
@@ -256,6 +257,7 @@ struct AssessView: View {
         }.navigationTitle("Assessment").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("New"){model.start()} }
             .onChange(of:model.input.scenario){_,_ in model.invalidate()}
+            .onChange(of:model.input.setting){_,_ in model.input.venue = [:]; model.invalidate()}
             .sheet(isPresented:$camera) { CameraPicker { data in camera=false; if let data {Task{await model.recognize([data])}} }.ignoresSafeArea() }
             .onChange(of:photos) { _,items in
                 let token=model.captureToken
@@ -284,7 +286,7 @@ struct AssessView: View {
                     }
                 }
                 if model.busy { ProgressView("Reading images…") }
-                TextEditor(text:$model.note).frame(minHeight:140).padding(6).background(Color(uiColor:.tertiarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:10)).onChange(of:model.note){_,_ in model.capture=nil;model.invalidate()}
+                TextEditor(text:$model.note).frame(minHeight:140).padding(6).background(Color(uiColor:.tertiarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:10)).onChange(of:model.note){_,_ in model.invalidate()}
                 Button("Extract candidate fields"){model.prefill()}.buttonStyle(.borderedProminent).disabled(!model.consent || model.busy)
                 Button("Try synthetic example"){model.sample()}
             }
@@ -303,7 +305,7 @@ struct AssessView: View {
             Panel(title:"Referral question",icon:"heart.text.square"){
                 Picker("Clinical pathway",selection:Binding(get:{model.input.scenario},set:{model.setPath($0)})){
                     Text("Select a question").tag("");ForEach(model.catalog?.pathways ?? []){Text($0.label).tag($0.id)}
-                }.pickerStyle(.navigationLink)
+                }.pickerStyle(.menu)
                 if model.isStroke { Text("TTE, Bubble Study and TEE are assessed independently.").font(.footnote) }
                 if model.isPreop { Text("Resting TTE and stress imaging are assessed separately.").font(.footnote) }
                 if !model.isStroke && !model.isPreop {
