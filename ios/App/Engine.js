@@ -294,3 +294,5 @@ for(const p of detailedPathways)nativeNames[p.id]=p.label;
 function nativeCatalog(){return JSON.stringify({pathways:Object.entries(nativeNames).map(([id,label])=>({id,label,facts:(qs[id]||[]).map(x=>({id:x[0],label:x[1],help:x[2]}))})),stroke:strokeLabels,periop:periopLabels,glossary:glossary9,references:refs});}
 function nativeAssess(json,meta){const c=JSON.parse(json);const r=evaluate(c);r.details.venue=recommendVenue8(r,c,c.venue||{});const report=buildAuditReport(r,c,refs,JSON.parse(meta));report.input.verified_venue_fields=c.venue||{};report.input.documented_ecg=c.ecg||'Not documented';report.assessment.site_of_care=r.details.venue;report.site_of_care_evidence={title:refs.bse.title,url:refs.bse.url,locator:'Table 2 — inpatient triage; conservative local research mapping'};return JSON.stringify({result:r,report});}
 function nativePrefill(text){return JSON.stringify(extractCandidates8(text));}
+
+function nativeTerms(text){return JSON.stringify(matchingTerms9(text));}
