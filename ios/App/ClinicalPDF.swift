@@ -11,6 +11,13 @@ enum ClinicalPDF {
         let muted = UIColor(red:0.27,green:0.34,blue:0.43,alpha:1)
         let pale = UIColor(red:0.94,green:0.97,blue:0.99,alpha:1)
         let r=report.result, d=r.details
+        let defaults=UserDefaults.standard
+        let institution=defaults.string(forKey:"institution") ?? ""
+        let clinician=defaults.string(forKey:"clinicianName") ?? ""
+        let role=defaults.string(forKey:"clinicianRole") ?? ""
+        let clinicianID=defaults.string(forKey:"clinicianID") ?? ""
+        let statusColor:UIColor = r.kind=="danger" ? UIColor(red:0.88,green:0.28,blue:0.27,alpha:1) : r.kind=="ok" ? UIColor(red:0.06,green:0.62,blue:0.49,alpha:1) : r.kind=="warn" ? UIColor(red:0.85,green:0.52,blue:0.08,alpha:1) : UIColor(red:0.40,green:0.45,blue:0.52,alpha:1)
+        let sky = UIColor(red:0.055,green:0.498,blue:0.722,alpha:1)
         let root=(try JSONSerialization.jsonObject(with:Data(report.json.utf8))) as? [String:Any] ?? [:]
         let input=root["input"] as? [String:Any] ?? [:]
         let fmt=UIGraphicsPDFRendererFormat()
@@ -32,8 +39,14 @@ enum ClinicalPDF {
             func pageStart(){
                 ctx.beginPage();page+=1
                 navy.setFill();ctx.cgContext.fill(CGRect(x:0,y:0,width:size.width,height:76))
-                draw("EchoIndication",attrs(.systemFont(ofSize:22,weight:.bold),.white),margin,19,width,29)
-                draw("CLINICAL REFERRAL ASSESSMENT  /  RESEARCH EDITION",attrs(.systemFont(ofSize:9,weight:.medium),.white),margin,49,width,16)
+                sky.setFill();ctx.cgContext.fill(CGRect(x:0,y:76,width:size.width,height:3))
+                draw("EchoIndication",attrs(.systemFont(ofSize:22,weight:.bold),.white),margin,19,width*0.6,29)
+                draw("CLINICAL REFERRAL ASSESSMENT  /  RESEARCH EDITION",attrs(.systemFont(ofSize:9,weight:.medium),.white),margin,49,width*0.62,16)
+                if !institution.isEmpty{
+                    let ia=attrs(.systemFont(ofSize:9.5,weight:.semibold),.white);let p=NSMutableParagraphStyle();p.alignment = .right
+                    var ra=ia;ra[.paragraphStyle]=p
+                    draw(institution,ra,margin+width*0.55,24,width*0.45,40)
+                }
                 muted.setStroke();ctx.cgContext.setLineWidth(0.5);ctx.cgContext.move(to:CGPoint(x:margin,y:size.height-43));ctx.cgContext.addLine(to:CGPoint(x:size.width-margin,y:size.height-43));ctx.cgContext.strokePath()
                 draw("UNSIGNED • SYNTHETIC DATA ONLY • NOT FOR PATIENT CARE",attrs(.systemFont(ofSize:8,weight:.semibold),muted),margin,size.height-34,width-40,14)
                 draw("0\(page)",attrs(.monospacedDigitSystemFont(ofSize:9,weight:.medium),muted),size.width-margin-23,size.height-34,23,14)
@@ -71,12 +84,13 @@ enum ClinicalPDF {
             }
             pageStart()
             paragraph(report.title,font:.systemFont(ofSize:22,weight:.bold),color:navy)
-            paragraph("Report ID: "+report.id+"\nCreated: "+ISO8601DateFormatter().string(from:report.date)+"  |  App 1.2.0  |  Clinical rules 0.9.0",font:.systemFont(ofSize:9),color:muted)
+            paragraph("Report ID: "+report.id+"\nCreated: "+ISO8601DateFormatter().string(from:report.date)+"  |  App "+appVersion+"  |  Clinical rules "+(root["ruleset_version"] as? String ?? appVersion),font:.systemFont(ofSize:9),color:muted)
             let heading=d.summary.headline, a=attrs(.systemFont(ofSize:17,weight:.bold),navy)
             let h=height(heading,a,width-28)
             ensure(h+34);pale.setFill();UIBezierPath(roundedRect:CGRect(x:margin,y:y,width:width,height:h+25),cornerRadius:9).fill()
+            statusColor.setFill();UIBezierPath(roundedRect:CGRect(x:margin,y:y,width:5,height:h+25),cornerRadius:2.5).fill()
             draw(heading,a,margin+14,y+11,width-28,h);y+=h+35
-            paragraph("Clinical classification: "+d.summary.classification,font:.systemFont(ofSize:12,weight:.semibold),color:navy)
+            paragraph("Clinical classification: "+d.summary.classification,font:.systemFont(ofSize:12,weight:.semibold),color:statusColor)
             paragraph("Classification rationale: "+d.summary.classificationReason)
             paragraph("Scope: "+d.summary.scope,font:.systemFont(ofSize:9.5),color:muted)
             paragraph("Imaging indication: "+r.status,font:.systemFont(ofSize:12,weight:.semibold),color:navy)
@@ -128,7 +142,8 @@ enum ClinicalPDF {
                 if let u=v["url"] as? String{paragraph(u,font:.systemFont(ofSize:9.5),color:muted)}
             }
             section("Independent clinical review")
-            paragraph("Reviewer / professional ID: ___________________________________\nFinal disposition: ______________________________________________\nOverride reason: _______________________________________________\nSignature / date: ______________________________________________")
+            let reviewer=clinician.isEmpty ? "___________________________________" : clinician+(role.isEmpty ? "" : ", "+role)+(clinicianID.isEmpty ? "" : " · ID "+clinicianID)
+            paragraph("Reviewer / professional ID: "+reviewer+"\nFinal disposition: ______________________________________________\nOverride reason: _______________________________________________\nSignature / date: ______________________________________________")
             paragraph(medicalNotice,font:.systemFont(ofSize:9.5),color:muted)
             paragraph("This is an unsigned research draft. Device time and report identifiers are not certified. No legal approval, authenticated signature or tamper-proof record is implied.",font:.systemFont(ofSize:9.5),color:muted)
         }

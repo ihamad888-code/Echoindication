@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B2A55"/>
+      <stop offset="0.55" stop-color="#0A4C8C"/>
+      <stop offset="1" stop-color="#0E7FB8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.30" r="0.65">
+      <stop offset="0" stop-color="#5FD3FF" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#5FD3FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fan" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="heart" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#D7F1FF"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2EE6B6"/>
+      <stop offset="1" stop-color="#0FB38C"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="14"/>
+      <feOffset dy="10" result="b"/>
+      <feFlood flood-color="#021631" flood-opacity="0.45"/>
+      <feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="sector"><path d="M512 150 L842 720 A420 420 0 0 1 182 720 Z"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+  <!-- ultrasound sector -->
+  <path d="M512 150 L842 720 A420 420 0 0 1 182 720 Z" fill="url(#fan)" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="14" stroke-linejoin="round"/>
+  <g clip-path="url(#sector)" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="6">
+    <circle cx="512" cy="150" r="250"/><circle cx="512" cy="150" r="350"/><circle cx="512" cy="150" r="450"/><circle cx="512" cy="150" r="550"/>
+  </g>
+  <!-- probe apex -->
+  <rect x="452" y="112" width="120" height="44" rx="22" fill="#FFFFFF"/>
+  <!-- heart -->
+  <path filter="url(#soft)" fill="url(#heart)" d="M512 700 C 420 630 330 560 330 465 C 330 405 375 360 433 360 C 470 360 498 380 512 410 C 526 380 554 360 591 360 C 649 360 694 405 694 465 C 694 560 604 630 512 700 Z"/>
+  <!-- ECG trace across heart -->
+  <path d="M352 505 L440 505 L468 455 L500 575 L532 470 L552 505 L672 505" fill="none" stroke="#0A4C8C" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- check badge -->
+  <g filter="url(#soft)">
+    <circle cx="742" cy="760" r="132" fill="url(#badge)" stroke="#FFFFFF" stroke-width="16"/>
+    <path d="M684 762 L725 803 L804 718" fill="none" stroke="#FFFFFF" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
