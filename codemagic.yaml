@@ -7,12 +7,11 @@ workflows:
     environment:
       xcode: latest
     scripts:
-      - name: Prepare iOS project and bundled v0.9 workspace
+      - name: Prepare native SwiftUI 1.0 project
         script: |
           set -e
           command -v xcodegen || brew install xcodegen
-          mkdir -p ios/App/Web
-          cp index.html brand.svg ios/App/Web/
+          test -f ios/App/Engine.js
           cd ios
           xcodegen generate
           xcodebuild -list -project EchoIndication.xcodeproj
@@ -36,13 +35,13 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.ihamad888.echoindication
     scripts:
-      - name: Prepare iOS workspace and approved icon
+      - name: Prepare native SwiftUI app and approved icon
         script: |
           set -e
           command -v xcodegen || brew install xcodegen
           test -f EchoIndication-AppIcon-Approved.png || { echo "Upload the approved 1024px PNG to repository root first."; exit 1; }
-          mkdir -p ios/App/Web ios/App/Assets.xcassets/AppIcon.appiconset
-          cp index.html brand.svg ios/App/Web/
+          mkdir -p ios/App/Assets.xcassets/AppIcon.appiconset
+          test -f ios/App/Engine.js
           cp EchoIndication-AppIcon-Approved.png ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
           printf '%s\n' '{"info":{"author":"xcode","version":1}}' > ios/App/Assets.xcassets/Contents.json
           printf '%s\n' '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > ios/App/Assets.xcassets/AppIcon.appiconset/Contents.json
