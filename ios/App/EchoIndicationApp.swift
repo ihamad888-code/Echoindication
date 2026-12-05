@@ -14,7 +14,7 @@ struct Catalog: Codable {
 }
 struct Branch: Codable { let status: String; let why: String; let missing: [String] }
 struct Venue: Codable { let status: String; let why: String; let missing: [String]; let policy: String; let action: String }
-struct ActionSummary: Codable { let headline: String; let indication: String; let site: String; let action: String; let why: String }
+struct ActionSummary: Codable { let headline: String; let indication: String; let site: String; let action: String; let why: String; let classification: String; let classificationReason: String; let scope: String; let formalAUC: String }
 struct Adaptive: Codable { let completeness: String; let critical: [String]; let additional: [String] }
 struct Stress: Codable { let stress: String; let stressWhy: String; let stressMissing: [String] }
 struct Details: Codable {
@@ -221,7 +221,7 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:18) {
-                Hero(eyebrow:"Research edition · 1.1",title:"Clinical insight,\nwith a reason.",subtitle:"Structured, evidence-linked support for echocardiography referral review.")
+                Hero(eyebrow:"Research edition · 1.2",title:"Clinical insight,\nwith a reason.",subtitle:"Structured, evidence-linked support for echocardiography referral review.")
                 if model.catalog == nil { Text(model.problem).foregroundStyle(.red) }
                 action("New assessment","Start a guided clinical review","stethoscope"){model.start()}
                 action("Scan a referral","On-device text recognition","doc.viewfinder"){model.start(scan:true)}
@@ -343,7 +343,7 @@ struct AssessView: View {
         Panel(title:"Verify before assessment",icon:"shield.checkered"){
             Text(model.pathway?.label ?? "Clinical question not established").font(.headline)
             Text("Age: \(model.age.isEmpty ? "Unknown" : model.age) · \(model.input.setting.isEmpty ? "Setting unknown" : model.input.setting) · \(model.input.stability)").font(.subheadline)
-            Text("The assessment can identify missing information. Do not infer a negative finding from an unchecked item.").font(.subheadline)
+            Text("Indication, modality, timing and scope are independent. The assessment can identify missing information. Do not infer a negative finding from an unchecked item.").font(.subheadline)
             Toggle("I have verified the selected information and this is a synthetic case.",isOn:$model.approved)
             Text(medicalNotice).font(.caption).foregroundStyle(.secondary)
         }
@@ -377,7 +377,7 @@ struct ResultView: View {
     var body: some View {
         VStack(alignment:.leading,spacing:15){
             Hero(eyebrow:"Clinical recommendation · research draft",title:r.details.summary.headline,subtitle:r.details.summary.site,symbol:r.kind=="ok" ? "checkmark.seal" : "list.bullet.clipboard")
-            Panel(title:"At a glance",icon:"arrow.turn.down.right"){Text("Indication: "+r.status).font(.headline).foregroundStyle(statusColor);Text("Study: "+r.modality);Text("Timing: "+r.details.summary.site);Divider();Text("Recommended next action").font(.subheadline.bold()).foregroundStyle(ocean);Text(r.details.summary.action).font(.body)}
+            Panel(title:"At a glance",icon:"arrow.turn.down.right"){Text(r.details.summary.classification).font(.title2.bold()).foregroundStyle(statusColor);Text(r.details.summary.classificationReason).font(.subheadline);Divider();Text("Study: "+r.modality);Text("Timing: "+r.details.summary.site);Divider();Text("Recommended next action").font(.subheadline.bold()).foregroundStyle(ocean);Text(r.details.summary.action).font(.body);Text(r.details.summary.scope).font(.caption).foregroundStyle(.secondary)}
             Button { do { pdfURL = try ClinicalPDF.make(report); showPDF = true; pdfError = "" } catch { pdfError = "PDF could not be created: "+error.localizedDescription } } label:{Label("View & share clinical PDF",systemImage:"doc.richtext").font(.headline).frame(maxWidth:.infinity).padding(.vertical,6)}.buttonStyle(.borderedProminent)
             if !pdfError.isEmpty{Text(pdfError).foregroundStyle(.red).font(.caption)}
             Text(r.details.adaptive.completeness).font(.subheadline.weight(.semibold)).foregroundStyle(statusColor)
@@ -391,7 +391,7 @@ struct ResultView: View {
                 Panel(title:"Prior or parallel investigations",icon:"list.bullet.clipboard"){Text(r.details.pre);Text(r.details.sequence);Text(r.details.override).font(.caption)}
                 Panel(title:"Verified findings",icon:"checklist"){ForEach(r.details.confirmed,id:\.self){Text($0).font(.subheadline)}}
             }
-            Panel(title:"Scientific references",icon:"books.vertical"){ForEach(r.refs,id:\.self){k in if let ref=catalog?.references[k],let url=URL(string:ref.url){Link(destination:url){VStack(alignment:.leading){Text(ref.title).font(.subheadline.weight(.semibold));Text(ref.year).font(.caption).foregroundStyle(.secondary)}}}};Text("Supporting references; exact rule mapping is not fully clinically validated.").font(.caption).foregroundStyle(.secondary)}
+            Panel(title:"Scientific references",icon:"books.vertical"){Text(r.details.summary.formalAUC).font(.caption).foregroundStyle(.secondary);ForEach(r.refs,id:\.self){k in if let ref=catalog?.references[k],let url=URL(string:ref.url){Link(destination:url){VStack(alignment:.leading){Text(ref.title).font(.subheadline.weight(.semibold));Text(ref.year).font(.caption).foregroundStyle(.secondary)}}}};Text("Supporting references; exact rule mapping is not fully clinically validated.").font(.caption).foregroundStyle(.secondary)}
             Panel(title:"Governance",icon:"shield"){Text(medicalNotice).font(.caption);Text("Report ID: "+report.id).font(.caption2).textSelection(.enabled)}
             ShareLink(item:report.shareText){Label("Share full research report",systemImage:"square.and.arrow.up").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent)
             ShareLink(item:report.json){Label("Share JSON",systemImage:"doc.text").frame(maxWidth:.infinity)}.buttonStyle(.bordered)
@@ -453,7 +453,7 @@ struct SettingsView: View {
                 Button("Clear session reports and case",role:.destructive){clear=true}
             }
             Section("About"){
-                LabeledContent("App version",value:"1.1.0")
+                LabeledContent("App version",value:"1.2.0")
                 LabeledContent("Clinical ruleset",value:"0.9.0")
                 LabeledContent("Validation",value:"Research only")
                 Link("Project & support",destination:URL(string:"https://github.com/ihamad888-code/Echoindication")!)
