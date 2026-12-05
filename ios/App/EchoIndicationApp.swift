@@ -92,8 +92,8 @@ final class WorkspaceController: UIViewController, WKNavigationDelegate, WKUIDel
             printer.printInfo = info
             printer.printFormatter = web.viewPrintFormatter()
             if UIDevice.current.userInterfaceIdiom == .pad {
-                printer.present(from: CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1), in: view, animated: true)
-            } else { printer.present(animated: true) }
+                printer.present(from: CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1), in: view, animated: true, completionHandler: nil)
+            } else { printer.present(animated: true, completionHandler: nil) }
         default: break
         }
     }
