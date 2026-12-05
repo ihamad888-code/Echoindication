@@ -3,6 +3,14 @@
 
 Open-source, English-only clinical decision support research prototype for adult echocardiography referral assessment. MIT licensed. **Synthetic cases only. Not validated for patient care.**
 
+## Version 0.7 — Traceable decision reports
+- Separates decision-critical missing information from supplementary context and unresolved independent imaging questions. A positive narrow rule is not blocked solely by missing care setting; scheduling remains unassigned.
+- Each generated research report includes a local ID, UTC device timestamp, rule/version, verified structured inputs, rationale, follow-up and independent clinician-review fields.
+- Evidence mapping identifies verified recommendation locators where available (Canadian stroke 2.4B; perioperative diagnostic testing and ESC Table 5). Unverified exact locators are explicitly marked as pending review. No invented evidence grades.
+- Printable report and structured JSON export omit original referral text and images. Report is unsigned, not an electronic signature, certified timestamp or tamper-proof clinical record.
+- 15 synthetic report assertions passed. Not clinical validation, legal approval or authorization to accept/reject referrals.
+- Before clinical deployment in Saudi Arabia: seek SFDA classification and applicable authorization, institutional clinical governance approval, independent clinical validation and privacy/security assessment under the PDPL. See SFDA SaMD guidance and SDAIA PDPL knowledge center.
+
 ## Version 0.6 — Stroke / TIA imaging decisions
 - Dedicated neurocardiac assessment with 12 fields: event type, clinical phase, mechanism, brain/vascular imaging, rhythm assessment, residual cardiac question and management impact, independent shunt question and impact, prior TTE, prior shunt testing and actionable TEE target.
 - Independent standard TTE, agitated saline and TEE appropriateness, with explicit reasons and missing information. Acute neurological symptoms override elective imaging. Age over 60 is not an automatic exclusion for shunt assessment; TIA is not a proven PFO closure indication.
