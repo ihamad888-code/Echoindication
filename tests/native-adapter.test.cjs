@@ -1,0 +1,261 @@
+// Native UI adapter regression tests (software only).
+const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
+const e=fs.readFileSync(path.join(__dirname,'../ios/App/Engine.js'),'utf8');
+const run=new Function(e+'\nreturn {catalog:JSON.parse(nativeCatalog()),assess:nativeAssess,prefill:nativePrefill};')();
+const cases=[
+  [
+    "stroke",
+    {
+      "age": 50,
+      "setting": "Inpatient",
+      "stability": "stable",
+      "prior": "none",
+      "scenario": "stroke",
+      "facts": [],
+      "stroke": {
+        "event": "ischemic",
+        "phase": "workup",
+        "mechanism": "embolic",
+        "brain": "yes",
+        "rhythm": "noaf",
+        "cardiac": "general",
+        "impact": "yes",
+        "shunt": "yes",
+        "pfoimpact": "yes",
+        "prior": "none",
+        "bubblePrior": "none",
+        "tee": "no"
+      },
+      "periop": {},
+      "venue": {},
+      "ecg": "normal"
+    },
+    "Indicated"
+  ],
+  [
+    "stroke unclear",
+    {
+      "age": 50,
+      "setting": "Inpatient",
+      "stability": "stable",
+      "prior": "none",
+      "scenario": "stroke",
+      "facts": [],
+      "stroke": {},
+      "periop": {},
+      "venue": {},
+      "ecg": "normal"
+    },
+    "Insufficient information"
+  ],
+  [
+    "stroke emergency",
+    {
+      "age": 50,
+      "setting": "Inpatient",
+      "stability": "unstable",
+      "prior": "none",
+      "scenario": "stroke",
+      "facts": [],
+      "stroke": {
+        "event": "ischemic",
+        "phase": "workup",
+        "mechanism": "embolic",
+        "brain": "yes",
+        "rhythm": "noaf",
+        "cardiac": "general",
+        "impact": "yes",
+        "shunt": "yes",
+        "pfoimpact": "yes",
+        "prior": "none",
+        "bubblePrior": "none",
+        "tee": "no"
+      },
+      "periop": {},
+      "venue": {},
+      "ecg": "normal"
+    },
+    "Emergency review required"
+  ],
+  [
+    "preop routine",
+    {
+      "age": 50,
+      "setting": "Inpatient",
+      "stability": "stable",
+      "prior": "none",
+      "scenario": "preop",
+      "facts": [],
+      "stroke": {
+        "event": "ischemic",
+        "phase": "workup",
+        "mechanism": "embolic",
+        "brain": "yes",
+        "rhythm": "noaf",
+        "cardiac": "general",
+        "impact": "yes",
+        "shunt": "yes",
+        "pfoimpact": "yes",
+        "prior": "none",
+        "bubblePrior": "none",
+        "tee": "no"
+      },
+      "periop": {
+        "operation": "eye",
+        "timing": "elective",
+        "risk": "low",
+        "cardiac": "stable",
+        "prior": "none",
+        "independent": "no",
+        "capacity": "good",
+        "overall": "low",
+        "ischemia": "no",
+        "stresssafe": ""
+      },
+      "venue": {},
+      "ecg": "normal"
+    },
+    "Not routinely indicated"
+  ],
+  [
+    "preop dyspnea",
+    {
+      "age": 50,
+      "setting": "Inpatient",
+      "stability": "stable",
+      "prior": "none",
+      "scenario": "preop",
+      "facts": [],
+      "stroke": {
+        "event": "ischemic",
+        "phase": "workup",
+        "mechanism": "embolic",
+        "brain": "yes",
+        "rhythm": "noaf",
+        "cardiac": "general",
+        "impact": "yes",
+        "shunt": "yes",
+        "pfoimpact": "yes",
+        "prior": "none",
+        "bubblePrior": "none",
+        "tee": "no"
+      },
+      "periop": {
+        "operation": "eye",
+        "timing": "elective",
+        "risk": "low",
+        "cardiac": "lv",
+        "prior": "none",
+        "independent": "no",
+        "capacity": "good",
+        "overall": "low",
+        "ischemia": "no",
+        "stresssafe": ""
+      },
+      "venue": {},
+      "ecg": "normal"
+    },
+    "Indicated"
+  ],
+  [
+    "hypertension outpatient",
+    {
+      "age": 50,
+      "setting": "Inpatient",
+      "stability": "stable",
+      "prior": "none",
+      "scenario": "htn",
+      "facts": [
+        "htn_bp",
+        "htn_value"
+      ],
+      "stroke": {
+        "event": "ischemic",
+        "phase": "workup",
+        "mechanism": "embolic",
+        "brain": "yes",
+        "rhythm": "noaf",
+        "cardiac": "general",
+        "impact": "yes",
+        "shunt": "yes",
+        "pfoimpact": "yes",
+        "prior": "none",
+        "bubblePrior": "none",
+        "tee": "no"
+      },
+      "periop": {},
+      "venue": {
+        "impact": "no",
+        "discharge": "yes",
+        "followup": "yes",
+        "risk": "yes",
+        "timing": "routine"
+      },
+      "ecg": "normal"
+    },
+    "Imaging pathway may be appropriate"
+  ],
+  [
+    "murmur",
+    {
+      "age": 50,
+      "setting": "Inpatient",
+      "stability": "stable",
+      "prior": "none",
+      "scenario": "murmur",
+      "facts": [
+        "symptomatic"
+      ],
+      "stroke": {
+        "event": "ischemic",
+        "phase": "workup",
+        "mechanism": "embolic",
+        "brain": "yes",
+        "rhythm": "noaf",
+        "cardiac": "general",
+        "impact": "yes",
+        "shunt": "yes",
+        "pfoimpact": "yes",
+        "prior": "none",
+        "bubblePrior": "none",
+        "tee": "no"
+      },
+      "periop": {},
+      "venue": {},
+      "ecg": "normal"
+    },
+    "Indicated"
+  ],
+  [
+    "other",
+    {
+      "age": 50,
+      "setting": "Inpatient",
+      "stability": "stable",
+      "prior": "none",
+      "scenario": "other",
+      "facts": [],
+      "stroke": {
+        "event": "ischemic",
+        "phase": "workup",
+        "mechanism": "embolic",
+        "brain": "yes",
+        "rhythm": "noaf",
+        "cardiac": "general",
+        "impact": "yes",
+        "shunt": "yes",
+        "pfoimpact": "yes",
+        "prior": "none",
+        "bubblePrior": "none",
+        "tee": "no"
+      },
+      "periop": {},
+      "venue": {},
+      "ecg": "normal"
+    },
+    "Insufficient information"
+  ]
+];
+for(const [name,input,status] of cases){const {result:r,report}=JSON.parse(run.assess(JSON.stringify(input),JSON.stringify({"id":"test","time":"2026-12-06T00:00:00Z"})));assert.equal(r.status,status,name);for(const k of ['status','kind','priority','modality','adjunct','rationale'])assert.equal(typeof r[k],'string');for(const k of ['reason','priorityReason','pre','sequence','override'])assert.equal(typeof r.details[k],'string');assert.ok(r.details.venue.status&&r.details.adaptive.completeness&&report.report_id);}
+assert.equal(run.catalog.glossary.length,58);assert.equal(run.catalog.pathways.length,28);
+console.log('Native adapter checks passed');
