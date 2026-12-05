@@ -1,4 +1,18 @@
-# EchoIndication iOS 1.2.0 — native research preview
+# EchoIndication iOS — native research preview
+
+## Version 2.0.0
+- **New identity:** redesigned app icon (ultrasound sector, heart with ECG trace, check badge) delivered as an asset catalog with light, dark and tinted (iOS 18) variants and a brand accent colour. No baked-in rounded corners.
+- **Design system:** shared palette, hero cards, status banners, chips, action tiles and haptics (`DesignSystem.swift`).
+- **Home:** greeting with clinician name, live stats, quick actions, pathway library by category with pathway detail and one-tap start.
+- **Assessment:** step indicator, searchable categorised pathway picker, findings counter, emergency banner, deep links to tools.
+- **Tools tab:** valve surveillance planner (ACC/AHA 2020 intervals with due-date window, native and prosthetic valves), 11 severity reference cards (ASE/EACVI, ESC/ERS) and a CTRCD classifier (ESC 2022).
+- **Library tab:** glossary (87 terms, persistent favourites) and searchable evidence library.
+- **Settings:** clinician profile (pre-fills the PDF reviewer block), institution, default care setting, haptics, Face ID / passcode lock, optional on-device report storage with complete file protection, regulatory status page.
+- **PDF:** institution header, status colour marker, dynamic versions and reviewer pre-fill.
+- **Engine 2.0:** six new pathways (post-MI, amyloidosis, ICD/CRT LVEF reassessment, cardio-oncology surveillance, valve surveillance, pregnancy) for 34 in total, pathway categories and three tool APIs. 127 new synthetic assertions in `tests/v2.test.cjs`; all earlier suites pass.
+- Privacy manifest declares the UserDefaults required-reason API. Face ID usage string added.
+- SwiftUI compile and device verification run on Codemagic (`ios-build-check`).
+
 
 SwiftUI native presentation replaces the previous WebView. JavaScriptCore runs the isolated v0.9 clinical rules locally; no HTML or website is loaded by the iOS application. The web demo remains independent. Engine.js is a snapshot of the existing web rules; future rule changes must be synchronized and regression-tested.
 

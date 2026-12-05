@@ -7,7 +7,11 @@ workflows:
     environment:
       xcode: latest
     scripts:
-      - name: Prepare native SwiftUI 1.0 project
+      - name: Engine regression tests
+        script: |
+          set -e
+          for t in tests/*.cjs; do node "$t"; done
+      - name: Prepare native SwiftUI 2.0 project
         script: |
           set -e
           command -v xcodegen || brew install xcodegen
@@ -35,16 +39,12 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.ihamad888.echoindication
     scripts:
-      - name: Prepare native SwiftUI app and approved icon
+      - name: Prepare native SwiftUI app (asset catalog with light / dark / tinted icon)
         script: |
           set -e
           command -v xcodegen || brew install xcodegen
-          test -f EchoIndication-AppIcon-Approved.png || { echo "Upload the approved 1024px PNG to repository root first."; exit 1; }
-          mkdir -p ios/App/Assets.xcassets/AppIcon.appiconset
           test -f ios/App/Engine.js
-          cp EchoIndication-AppIcon-Approved.png ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
-          printf '%s\n' '{"info":{"author":"xcode","version":1}}' > ios/App/Assets.xcassets/Contents.json
-          printf '%s\n' '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > ios/App/Assets.xcassets/AppIcon.appiconset/Contents.json
+          test -f ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
           export EI_BUILD_NUMBER="${PROJECT_BUILD_NUMBER:-${BUILD_NUMBER:-1}}"
           python3 - <<'PY'
           import os
@@ -53,7 +53,7 @@ workflows:
           s = p.read_text()
           n = os.environ["EI_BUILD_NUMBER"]
           assert n.isdigit()
-          s = s.replace('CURRENT_PROJECT_VERSION: "1"', f'CURRENT_PROJECT_VERSION: "{n}"\n        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon')
+          s = s.replace('CURRENT_PROJECT_VERSION: "1"', f'CURRENT_PROJECT_VERSION: "{n}"')
           p.write_text(s)
           PY
           cd ios

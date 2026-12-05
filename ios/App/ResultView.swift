@@ -1,0 +1,132 @@
+import SwiftUI
+
+struct ResultView: View {
+    @ObservedObject var model: AppModel
+    let report: SavedReport
+    @AppStorage("compactReport") private var compact = false
+    @State private var pdfURL: URL?
+    @State private var showPDF = false
+    @State private var pdfError = ""
+    var r: Decision { report.result }
+    var color: Color { kindColor(r.kind) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            header
+            StatusBanner(kind: r.kind, title: r.details.summary.classification, detail: r.details.summary.classificationReason)
+            keyFacts
+            Panel(title: "Recommended next action", icon: "arrow.turn.down.right") {
+                Text(r.details.summary.action)
+                Text(r.details.summary.scope).font(.caption).foregroundStyle(.secondary)
+            }
+            Button { makePDF() } label: { Label("View & share clinical PDF", systemImage: "doc.richtext").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6) }
+                .buttonStyle(.borderedProminent)
+            if !pdfError.isEmpty { Text(pdfError).foregroundStyle(.red).font(.caption) }
+            if let branches = r.details.stroke { strokeBranches(branches) }
+            if let s = r.details.perioperative {
+                Panel(title: "Stress imaging (separate decision)", icon: "figure.run") {
+                    Text(s.stress).font(.headline)
+                    Text(s.stressWhy).font(.subheadline)
+                    ForEach(s.stressMissing, id: \.self) { Text("• " + $0).font(.caption).foregroundStyle(.secondary) }
+                }
+            }
+            Panel(title: "Clinical justification", icon: "checkmark.seal") {
+                Text(r.rationale)
+                Text(r.details.priorityReason).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Panel(title: "Missing information", icon: "questionmark.circle", tint: r.details.adaptive.critical.isEmpty ? Brand.ocean : Brand.amber) {
+                Text(r.details.adaptive.completeness).font(.subheadline.weight(.semibold)).foregroundStyle(color)
+                if r.details.adaptive.critical.isEmpty { Text("No main-decision blocker flagged by this narrow rule.").font(.subheadline) }
+                ForEach(r.details.adaptive.critical, id: \.self) { Label($0, systemImage: "exclamationmark.circle").font(.subheadline) }
+                ForEach(r.details.adaptive.additional, id: \.self) { Text("Additional: " + $0).font(.caption).foregroundStyle(.secondary) }
+            }
+            Panel(title: "Suggested site of care", icon: "calendar") {
+                Text(r.details.venue.status).font(.headline)
+                Text(r.details.venue.why).font(.subheadline)
+                ForEach(r.details.venue.missing, id: \.self) { Text("• " + $0).font(.subheadline) }
+                Text(r.details.venue.policy).font(.caption).foregroundStyle(.secondary)
+            }
+            if !compact {
+                Panel(title: "Prior or parallel investigations", icon: "list.bullet.clipboard") {
+                    Text(r.details.pre).font(.subheadline)
+                    Text(r.details.sequence).font(.subheadline)
+                    Text(r.details.override).font(.caption).foregroundStyle(.secondary)
+                }
+                if !r.details.confirmed.isEmpty {
+                    Panel(title: "Verified findings", icon: "checklist") { ForEach(r.details.confirmed, id: \.self) { Label($0, systemImage: "checkmark").font(.subheadline) } }
+                }
+            }
+            references
+            Panel(title: "Governance", icon: "shield", tint: .secondary) {
+                Text(medicalNotice).font(.caption)
+                Text("Report ID: " + report.id).font(.caption2.monospaced()).textSelection(.enabled)
+            }
+            HStack {
+                ShareLink(item: report.shareText) { Label("Share text", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+                ShareLink(item: report.json) { Label("JSON", systemImage: "curlybraces").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+            }
+        }
+        .sheet(isPresented: $showPDF) { if let url = pdfURL { PDFReportPreview(url: url) } }
+    }
+
+    var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(report.title.uppercased()).font(.caption.weight(.semibold)).tracking(1.2).foregroundStyle(.secondary)
+            Text(r.details.summary.headline).font(.system(.title2, design: .rounded).bold()).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
+            Text(report.date.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+    var keyFacts: some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
+            row("Study", r.modality, "waveform.path.ecg")
+            row("Adjunct", r.adjunct, "plus.circle")
+            row("Priority", r.priority, "clock")
+            row("Site", r.details.summary.site, "building.2")
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Brand.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+    func row(_ label: String, _ value: String, _ icon: String) -> some View {
+        GridRow {
+            Label(label, systemImage: icon).font(.subheadline).foregroundStyle(.secondary).gridColumnAlignment(.leading)
+            Text(value).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    func strokeBranches(_ branches: [String: Branch]) -> some View {
+        Panel(title: "Independent imaging decisions", icon: "square.stack") {
+            ForEach(["TTE", "Bubble study", "TEE"], id: \.self) { key in
+                if let b = branches[key] {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack { Text(key).font(.headline); Spacer(); Chip(text: b.status, color: branchColor(b.status)) }
+                        Text(b.why).font(.subheadline)
+                        ForEach(b.missing, id: \.self) { Text("• " + $0).font(.caption).foregroundStyle(.secondary) }
+                    }
+                    Divider()
+                }
+            }
+        }
+    }
+    func branchColor(_ s: String) -> Color {
+        s == "Indicated" ? Brand.mint : s == "Not routinely indicated" ? .secondary : s.contains("Defer") ? Brand.coral : Brand.amber
+    }
+    var references: some View {
+        Panel(title: "Scientific references", icon: "books.vertical") {
+            ForEach(r.refs, id: \.self) { k in
+                if let ref = model.catalog?.references[k], let url = URL(string: ref.url) {
+                    Link(destination: url) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(ref.title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                            Text(ref.year).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            Text(r.details.summary.formalAUC).font(.caption).foregroundStyle(.secondary)
+            Text("Supporting references; exact rule mapping is not fully clinically validated.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+    func makePDF() {
+        do { pdfURL = try ClinicalPDF.make(report); showPDF = true; pdfError = "" }
+        catch { pdfError = "PDF could not be created: " + error.localizedDescription }
+    }
+}

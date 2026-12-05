@@ -3,6 +3,12 @@
 
 Open-source, English-only clinical decision support research prototype for adult echocardiography referral assessment. MIT licensed. **Synthetic cases only. Not validated for patient care.**
 
+## Version 2.0 — Consultant edition (iOS)
+- New app identity and design system; Home, Assess, Tools, Library and Reports tabs; Face ID lock; clinician profile; optional encrypted on-device reports.
+- Engine 2.0: 34 pathways in 8 categories, including acute MI, suspected amyloidosis, ICD/CRT LVEF reassessment, cardio-oncology surveillance, known valve disease surveillance and pregnancy.
+- Clinical tools: valve surveillance planner (ACC/AHA 2020), echo severity reference cards (ASE/EACVI 2015–2017, ESC/ERS 2022) and CTRCD classifier (ESC 2022).
+- Run all tests with `for t in tests/*.cjs; do node "$t"; done` (v2 adds 127 assertions). The web demo (`index.html`) still runs the 0.9 ruleset.
+
 ## Version 0.9 — Clinical glossary
 - 58 English terminology entries covering imaging, ventricular function, stroke, rhythm, perioperative assessment, clinical disease, tests, decision language and evidence governance.
 - Searchable alphabetical glossary, category filter, contextual expandable definitions matched to referral text and selected scenario, and terminology explanations in the assessment screen.
