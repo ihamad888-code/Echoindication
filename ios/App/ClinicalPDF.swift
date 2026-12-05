@@ -71,11 +71,14 @@ enum ClinicalPDF {
             }
             pageStart()
             paragraph(report.title,font:.systemFont(ofSize:22,weight:.bold),color:navy)
-            paragraph("Report ID: "+report.id+"\nCreated: "+ISO8601DateFormatter().string(from:report.date)+"  |  App 1.1.0  |  Clinical rules 0.9.0",font:.systemFont(ofSize:9),color:muted)
+            paragraph("Report ID: "+report.id+"\nCreated: "+ISO8601DateFormatter().string(from:report.date)+"  |  App 1.2.0  |  Clinical rules 0.9.0",font:.systemFont(ofSize:9),color:muted)
             let heading=d.summary.headline, a=attrs(.systemFont(ofSize:17,weight:.bold),navy)
             let h=height(heading,a,width-28)
             ensure(h+34);pale.setFill();UIBezierPath(roundedRect:CGRect(x:margin,y:y,width:width,height:h+25),cornerRadius:9).fill()
             draw(heading,a,margin+14,y+11,width-28,h);y+=h+35
+            paragraph("Clinical classification: "+d.summary.classification,font:.systemFont(ofSize:12,weight:.semibold),color:navy)
+            paragraph("Classification rationale: "+d.summary.classificationReason)
+            paragraph("Scope: "+d.summary.scope,font:.systemFont(ofSize:9.5),color:muted)
             paragraph("Imaging indication: "+r.status,font:.systemFont(ofSize:12,weight:.semibold),color:navy)
             paragraph("Recommended modality: "+r.modality+" | "+r.adjunct)
             paragraph("Site of care: "+d.venue.status,font:.systemFont(ofSize:12,weight:.semibold),color:navy)
@@ -113,6 +116,7 @@ enum ClinicalPDF {
             section("Prior investigations and reassessment")
             paragraph(d.pre);paragraph(d.sequence);paragraph(d.override)
             section("Evidence and traceability")
+            paragraph(d.summary.formalAUC,font:.systemFont(ofSize:9.5),color:muted)
             if let evidence=root["evidence"] as? [[String:Any]],!evidence.isEmpty{
                 for (i,item) in evidence.enumerated(){
                     paragraph("\(i+1). "+(item["title"] as? String ?? "Reference")+" — "+(item["edition"] as? String ?? ""),font:.systemFont(ofSize:11,weight:.semibold),color:navy)
