@@ -1,68 +1,69 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bg" x1="0.1" y1="0" x2="0.9" y2="1">
-      <stop offset="0" stop-color="#1B3F8F"/>
-      <stop offset="0.5" stop-color="#0C2C6B"/>
-      <stop offset="1" stop-color="#061A42"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1A4FA8"/><stop offset="0.55" stop-color="#0C2D6E"/><stop offset="1" stop-color="#05163A"/>
     </linearGradient>
-    <radialGradient id="glowTop" cx="0.5" cy="0.08" r="0.75">
-      <stop offset="0" stop-color="#4FC3FF" stop-opacity="0.55"/>
-      <stop offset="0.6" stop-color="#4FC3FF" stop-opacity="0.08"/>
-      <stop offset="1" stop-color="#4FC3FF" stop-opacity="0"/>
+    <radialGradient id="halo" cx="0.5" cy="0.12" r="0.7">
+      <stop offset="0" stop-color="#46BDFF" stop-opacity="0.5"/><stop offset="1" stop-color="#46BDFF" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="glowBottom" cx="0.85" cy="0.95" r="0.6">
-      <stop offset="0" stop-color="#2EE6B6" stop-opacity="0.30"/>
-      <stop offset="1" stop-color="#2EE6B6" stop-opacity="0"/>
+    <radialGradient id="screen" cx="0.5" cy="0" r="1">
+      <stop offset="0" stop-color="#22344F"/><stop offset="1" stop-color="#03070F"/>
     </radialGradient>
-    <linearGradient id="heart" x1="0.2" y1="0" x2="0.8" y2="1">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="0.55" stop-color="#E6F3FF"/>
-      <stop offset="1" stop-color="#B9DAFB"/>
+    <linearGradient id="probe" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#C9D8EA"/><stop offset="0.5" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B7C9DE"/>
     </linearGradient>
-    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7FD3FF" stop-opacity="0.35"/><stop offset="1" stop-color="#7FD3FF" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="trace" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#1E5BC6"/>
-      <stop offset="0.55" stop-color="#1E5BC6"/>
-      <stop offset="0.75" stop-color="#14C49A"/>
-      <stop offset="1" stop-color="#22E3B0"/>
-    </linearGradient>
-    <filter id="drop" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur in="SourceAlpha" stdDeviation="22"/>
-      <feOffset dy="22"/>
-      <feComponentTransfer><feFuncA type="linear" slope="0.55"/></feComponentTransfer>
-      <feFlood flood-color="#020B22"/><feComposite operator="in" in2="SourceAlpha"/>
+    <filter id="speckle" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="11"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.8  0 0 0 0 0.88  0 0 0 0 1  0 0 0 1.1 -0.55"/>
+    </filter>
+    <filter id="tissue" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="5" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 2.2 -0.6" result="g"/>
+      <feComposite in="SourceGraphic" in2="g" operator="in" result="sp"/>
+      <feComponentTransfer in="SourceGraphic" result="base"><feFuncA type="linear" slope="0.55"/></feComponentTransfer>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="glow"/>
+      <feComponentTransfer in="glow" result="glow2"><feFuncA type="linear" slope="0.5"/></feComponentTransfer>
+      <feMerge><feMergeNode in="glow2"/><feMergeNode in="base"/><feMergeNode in="sp"/></feMerge>
+    </filter>
+    <filter id="shadow" x="-20%" y="-40%" width="140%" height="180%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="16"/><feOffset dy="14"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.5"/></feComponentTransfer>
       <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
-    <filter id="glow" x="-20%" y="-50%" width="140%" height="200%">
-      <feGaussianBlur stdDeviation="9" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-    <clipPath id="heartClip"><path id="hp" d="M512 828 C 392 742 214 626 214 438 C 214 330 296 250 400 250 C 452 250 492 274 512 312 C 532 274 572 250 624 250 C 728 250 810 330 810 438 C 810 626 632 742 512 828 Z"/></clipPath>
+    <clipPath id="fan"><path d="M512 218 L846 740 A620 620 0 0 1 178 740 Z"/></clipPath>
+    <linearGradient id="ok" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2DE3B1"/><stop offset="1" stop-color="#0FAF86"/></linearGradient>
   </defs>
   <rect width="1024" height="1024" fill="url(#bg)"/>
-  <rect width="1024" height="1024" fill="url(#glowTop)"/>
-  <rect width="1024" height="1024" fill="url(#glowBottom)"/>
-  <!-- echo waves emanating from the probe point -->
-  <g fill="none" stroke="#9FDBFF" stroke-linecap="round">
-    <path d="M300 300 A300 300 0 0 1 724 300" stroke-opacity="0.10" stroke-width="10" transform="translate(0,-170)"/>
-    <path d="M222 260 A390 390 0 0 1 802 260" stroke-opacity="0.07" stroke-width="10" transform="translate(0,-170)"/>
-  </g>
-  <!-- heart -->
-  <g filter="url(#drop)">
-    <path d="M512 828 C 392 742 214 626 214 438 C 214 330 296 250 400 250 C 452 250 492 274 512 312 C 532 274 572 250 624 250 C 728 250 810 330 810 438 C 810 626 632 742 512 828 Z" fill="url(#heart)"/>
-  </g>
-  <!-- glossy highlight -->
-  <g clip-path="url(#heartClip)">
-    <ellipse cx="400" cy="330" rx="150" ry="70" fill="url(#shine)" transform="rotate(-18 400 330)" opacity="0.9"/>
-    <!-- sector scan lines inside heart -->
-    <g fill="none" stroke="#1E5BC6" stroke-opacity="0.08" stroke-width="8">
-      <circle cx="512" cy="140" r="430"/><circle cx="512" cy="140" r="540"/><circle cx="512" cy="140" r="650"/>
+  <rect width="1024" height="1024" fill="url(#halo)"/>
+
+  <!-- sector -->
+  <g filter="url(#shadow)"><path d="M512 218 L846 740 A620 620 0 0 1 178 740 Z" fill="url(#screen)"/></g>
+  <g clip-path="url(#fan)">
+    <rect x="160" y="200" width="704" height="640" filter="url(#speckle)" opacity="0.55"/>
+    <path d="M512 218 L846 740 A620 620 0 0 1 178 740 Z" fill="url(#beam)"/>
+    <!-- heart in echo texture with dark ventricles -->
+    <g transform="translate(512 560) scale(0.84) translate(-512 -545)">
+    <path filter="url(#tissue)" fill="#E3EEFA" fill-rule="evenodd" d="
+      M512 742 C 420 676 300 592 300 470 C 300 400 352 348 420 348 C 458 348 492 368 512 400 C 532 368 566 348 604 348 C 672 348 724 400 724 470 C 724 592 604 676 512 742 Z
+      M494 438 C 486 404 460 386 430 386 C 378 386 340 422 342 478 C 346 566 430 634 494 684 Z
+      M530 438 C 538 404 564 386 594 386 C 646 386 684 422 682 478 C 678 566 594 634 530 684 Z"/>
     </g>
   </g>
-  <!-- ECG trace that becomes a check mark -->
-  <path filter="url(#glow)" d="M170 520 L338 520 L376 452 L424 612 L470 400 L512 560 L548 520 L600 520 L668 596 L842 400"
-        fill="none" stroke="url(#trace)" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M512 218 L846 740 A620 620 0 0 1 178 740 Z" fill="none" stroke="#8AD6FF" stroke-opacity="0.6" stroke-width="7" stroke-linejoin="round"/>
+  <!-- transducer -->
+  <g filter="url(#shadow)">
+    <path d="M498 26 L526 26 L526 64 L498 64 Z" fill="#8FA6C2"/>
+    <path d="M482 58 L542 58 Q552 58 554 70 L562 126 Q600 140 600 182 L600 202 Q600 222 580 222 L444 222 Q424 222 424 202 L424 182 Q424 140 462 126 L470 70 Q472 58 482 58 Z" fill="url(#probe)"/>
+    <rect x="440" y="206" width="144" height="20" rx="10" fill="#0B2A66"/>
+  </g>
+  <!-- indication decision toggle -->
+  <g filter="url(#shadow)">
+    <rect x="262" y="800" width="500" height="150" rx="75" fill="#0A1C40" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="10"/>
+    <rect x="276" y="814" width="240" height="122" rx="61" fill="url(#ok)"/>
+  </g>
+  <path d="M346 876 L384 912 L448 840" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M600 844 L664 908 M664 844 L600 908" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="20" stroke-linecap="round"/>
 </svg>
