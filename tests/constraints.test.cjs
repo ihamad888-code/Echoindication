@@ -32,3 +32,10 @@ assert.equal(x.result.details.summary.classification,'Immediate clinical review'
 x=JSON.parse(run.assess(JSON.stringify({...b,stability:'unstable',scenario:'preop',periop:{operation:'hip',timing:'emergency'}}),meta));
 assert.equal(x.result.details.summary.classification,'Immediate clinical review','instability stays immediate');
 console.log('4 surgical-urgency assertions passed.');}
+// 2.0.3 routine clearance: resting TTE decision independent of stress data and of unrecorded separate indications
+{const b={age:60,setting:'Outpatient',stability:'stable',prior:'unknown',facts:[],stroke:{},venue:{},ecg:''};
+let x=JSON.parse(run.assess(JSON.stringify({...b,scenario:'preop',periop:{operation:'hip',timing:'elective',cardiac:'stable'}}),meta));
+assert.equal(x.result.status,'Not routinely indicated');assert.equal(x.result.details.summary.headline,'RESTING TTE NOT INDICATED');assert.deepEqual(x.result.details.adaptive.critical,[]);assert.equal(x.result.details.perioperative.stress,'Insufficient information','stress branch stays separate');
+x=JSON.parse(run.assess(JSON.stringify({...b,scenario:'preop',periop:{operation:'hip',timing:'elective',cardiac:'stable',independent:'yes'}}),meta));assert.equal(x.result.status,'Indicated');
+x=JSON.parse(run.assess(JSON.stringify({...b,scenario:'preop_sym',periop:{operation:'hip',timing:'elective',cardiac:'stable'}}),meta));assert.equal(x.result.status,'Insufficient information','symptomatic pathway still requires the field');
+console.log('3 routine-clearance assertions passed.');}

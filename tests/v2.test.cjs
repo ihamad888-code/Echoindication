@@ -6,7 +6,7 @@ let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;},eq=(a,b,m)=>{assert.equal(a,b,m);n
 const meta=JSON.stringify({id:'t',time:'2026-12-06T00:00:00Z'});
 const base={age:60,setting:'Outpatient',stability:'stable',prior:'unknown',stroke:{},periop:{},venue:{},ecg:''};
 const A=(c)=>JSON.parse(run.assess(JSON.stringify({...base,...c}),meta));
-eq(run.catalog.version,'2.0.2','catalog version');
+eq(run.catalog.version,'2.0.3','catalog version');
 const ids=new Set(run.catalog.pathways.map(p=>p.id));
 for(const c of run.catalog.categories)for(const i of c.ids)ok(ids.has(i),'category id exists '+i);
 eq([...ids].filter(i=>!run.catalog.categories.some(c=>c.ids.includes(i))).length,0,'every pathway categorised');
@@ -16,7 +16,7 @@ for(const id of ['post_mi','amyloid','device_ef','onco_surv','valve_surv','pregn
  eq(A({scenario:id,facts:[p.facts[0].id]}).result.status,'Insufficient information',id+' partial is not negative');
  eq(A({scenario:id,facts:p.facts.map(f=>f.id),stability:'unstable'}).result.kind,'danger',id+' instability overrides');
  eq(A({scenario:id,facts:p.facts.map(f=>f.id),age:16}).result.details.summary.classification,'Outside scope',id+' paediatric outside scope');
- const r=A({scenario:id,facts:p.facts.map(f=>f.id)});eq(r.report.app_version,'2.0.2');for(const k of r.result.refs)ok(run.catalog.references[k],'ref exists '+k);
+ const r=A({scenario:id,facts:p.facts.map(f=>f.id)});eq(r.report.app_version,'2.0.3');for(const k of r.result.refs)ok(run.catalog.references[k],'ref exists '+k);
 }
 // Surveillance planner
 let s=run.surv({lesion:'AS',severity:'moderate',lastEcho:'2025-10-31'});eq(s.interval,'1–2 years');eq(s.dueFrom,'2026-10-31');eq(s.dueTo,'2027-10-31');
