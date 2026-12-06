@@ -5,15 +5,15 @@ struct ToolsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Hero(eyebrow: "Clinical tools", title: "Quantify. Plan. Classify.", subtitle: "Guideline-based helpers for the echo lab. Every result shows its source.", symbol: "slider.horizontal.3")
+                Hero(eyebrow: L("Clinical tools"), title: L("Quantify. Plan. Classify."), subtitle: L("Guideline-based helpers for the echo lab. Every result shows its source."), symbol: "slider.horizontal.3")
                 NavigationLink(value: ToolRoute.surveillance) { toolRow("Valve surveillance planner", "Next TTE interval and due window for native and prosthetic valves · ACC/AHA 2020", "calendar.badge.clock", Brand.mint) }
                 NavigationLink(value: ToolRoute.reference) { toolRow("Severity reference cards", "AS, MS, MR, AR, TR, LV, RV, diastolic, PH probability, effusion, CTRCD", "tablecells", Brand.ocean) }
                 NavigationLink(value: ToolRoute.ctrcd) { toolRow("CTRCD classifier", "Cancer-therapy related cardiac dysfunction from LVEF, GLS and biomarkers · ESC 2022", "waveform.path", Brand.amber) }
-                Label("Tools support, and never replace, clinical judgment and local protocols.", systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
+                Label(L("Tools support, and never replace, clinical judgment and local protocols."), systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
             }.padding(18)
         }
         .background(Brand.canvas)
-        .navigationTitle("Tools")
+        .navigationTitle(L("Tools"))
         .navigationDestination(for: ToolRoute.self) { route in
             switch route {
             case .surveillance: SurveillanceView(model: model)
@@ -27,8 +27,8 @@ struct ToolsView: View {
             Image(systemName: icon).font(.title3.weight(.semibold)).foregroundStyle(.white).frame(width: 50, height: 50)
                 .background(LinearGradient(colors: [tint, Brand.ink], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.headline).foregroundStyle(.primary)
-                Text(sub).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                Text(L(title)).font(.headline).foregroundStyle(.primary)
+                Text(L(sub)).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
             }
             Spacer()
             Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
@@ -62,46 +62,46 @@ struct SurveillanceView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Valve", selection: $mode) { Text("Native valve").tag("native"); Text("Prosthetic valve").tag("prosthetic") }.pickerStyle(.segmented)
+                Picker(L("Valve"), selection: $mode) { Text(L("Native valve")).tag("native"); Text(L("Prosthetic valve")).tag("prosthetic") }.pickerStyle(.segmented)
             }
             if mode == "native" {
-                Section("Lesion") {
-                    Picker("Lesion", selection: $lesion) {
-                        Text("Aortic stenosis").tag("AS"); Text("Aortic regurgitation").tag("AR"); Text("Primary mitral regurgitation").tag("MR"); Text("Rheumatic mitral stenosis").tag("MS")
+                Section(L("Lesion")) {
+                    Picker(L("Lesion"), selection: $lesion) {
+                        Text(L("Aortic stenosis")).tag("AS"); Text(L("Aortic regurgitation")).tag("AR"); Text(L("Primary mitral regurgitation")).tag("MR"); Text(L("Rheumatic mitral stenosis")).tag("MS")
                     }
-                    Picker("Severity", selection: $severity) {
+                    Picker(L("Severity"), selection: $severity) {
                         Text(lesion == "MS" ? "Progressive (MVA >1.5 cm²)" : "Mild").tag("mild")
                         Text(lesion == "MS" ? "Severe (MVA 1.0–1.5 cm²)" : "Moderate").tag("moderate")
                         Text(lesion == "MS" ? "Very severe (MVA ≤1.0 cm²)" : "Severe").tag("severe")
                     }
-                    Toggle("Progressive LV dilation / falling LVEF / rising PASP", isOn: $lvChange)
+                    Toggle(L("Progressive LV dilation / falling LVEF / rising PASP"), isOn: $lvChange)
                 }
             } else {
-                Section("Prosthesis") {
-                    Picker("Type", selection: $prosthesis) { Text("Surgical bioprosthesis").tag("bioSAVR"); Text("TAVI").tag("TAVI"); Text("Mechanical").tag("mechanical") }
-                    if prosthesis == "bioSAVR" { Stepper("Years since implant: \(yearsSince)", value: $yearsSince, in: 0...30) }
+                Section(L("Prosthesis")) {
+                    Picker(L("Type"), selection: $prosthesis) { Text(L("Surgical bioprosthesis")).tag("bioSAVR"); Text(L("TAVI")).tag("TAVI"); Text(L("Mechanical")).tag("mechanical") }
+                    if prosthesis == "bioSAVR" { Stepper(L("Years since implant: \(yearsSince)"), value: $yearsSince, in: 0...30) }
                 }
             }
-            Section("Clinical status") {
-                Toggle("New or worsening symptoms", isOn: $symptoms)
-                Toggle("Last echo date known", isOn: $hasLastEcho)
-                if hasLastEcho { DatePicker("Last echo", selection: $lastEcho, in: ...Date(), displayedComponents: .date) }
+            Section(L("Clinical status")) {
+                Toggle(L("New or worsening symptoms"), isOn: $symptoms)
+                Toggle(L("Last echo date known"), isOn: $hasLastEcho)
+                if hasLastEcho { DatePicker(L("Last echo"), selection: $lastEcho, in: ...Date(), displayedComponents: .date) }
             }
             if let r = result {
-                Section("Recommendation") {
+                Section(L("Recommendation")) {
                     StatusBanner(kind: r.kind, title: r.interval, detail: r.status).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                    if !r.dueFrom.isEmpty { LabeledContent("Due window", value: r.dueTo.isEmpty || r.dueTo == r.dueFrom ? display(r.dueFrom) : "\(display(r.dueFrom)) → \(display(r.dueTo))") }
-                    if let m = r.nextInMonths { LabeledContent("Next milestone", value: m == 0 ? "Due now" : "in \(m) months") }
+                    if !r.dueFrom.isEmpty { LabeledContent(L("Due window"), value: r.dueTo.isEmpty || r.dueTo == r.dueFrom ? display(r.dueFrom) : "\(display(r.dueFrom)) → \(display(r.dueTo))") }
+                    if let m = r.nextInMonths { LabeledContent(L("Next milestone"), value: m == 0 ? "Due now" : "in \(m) months") }
                     Text(r.rationale).font(.subheadline)
                     ForEach(r.flags, id: \.self) { Label($0, systemImage: "flag.fill").font(.footnote).foregroundStyle(Brand.amber) }
                 }
-                Section("Evidence") {
-                    ForEach(r.refs, id: \.self) { k in if let ref = model.catalog?.references[k], let url = URL(string: ref.url) { Link("\(ref.title) · \(ref.year)", destination: url).font(.footnote) } }
-                    ShareLink(item: summary(r)) { Label("Share recommendation", systemImage: "square.and.arrow.up") }
+                Section(L("Evidence")) {
+                    ForEach(r.refs, id: \.self) { k in if let ref = model.catalog?.references[k], let url = URL(string: ref.url) { Link(L("\(ref.title) · \(ref.year)"), destination: url).font(.footnote) } }
+                    ShareLink(item: summary(r)) { Label(L("Share recommendation"), systemImage: "square.and.arrow.up") }
                 }
             }
         }
-        .navigationTitle("Valve surveillance").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(L("Valve surveillance")).navigationBarTitleDisplayMode(.inline)
     }
     func isoDay(_ d: Date) -> String {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = .current
@@ -134,8 +134,8 @@ struct ReferenceListView: View {
                 }
             }
         }
-        .searchable(text: $search, prompt: "Search cards")
-        .navigationTitle("Severity cards").navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $search, prompt: L("Search cards"))
+        .navigationTitle(L("Severity cards")).navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -167,12 +167,12 @@ struct ReferenceCardView: View {
                     .background(Brand.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
                 if !card.notes.isEmpty {
-                    Panel(title: "Clinical notes", icon: "lightbulb") { ForEach(card.notes, id: \.self) { Text("• " + $0).font(.subheadline) } }
+                    Panel(title: L("Clinical notes"), icon: "lightbulb") { ForEach(card.notes, id: \.self) { Text("• " + $0).font(.subheadline) } }
                 }
                 if let ref = model.catalog?.references[card.ref], let url = URL(string: ref.url) {
-                    Link(destination: url) { Label("\(ref.title) · \(ref.year)", systemImage: "book.closed").font(.footnote) }
+                    Link(destination: url) { Label(L("\(ref.title) · \(ref.year)"), systemImage: "book.closed").font(.footnote) }
                 }
-                Text("Integrate multiple parameters; no single value defines severity. Verify against the current guideline and local protocol.").font(.caption).foregroundStyle(.secondary)
+                Text(L("Integrate multiple parameters; no single value defines severity. Verify against the current guideline and local protocol.")).font(.caption).foregroundStyle(.secondary)
             }.padding(18)
         }
         .background(Brand.canvas).navigationBarTitleDisplayMode(.inline)
@@ -193,32 +193,32 @@ struct CTRCDView: View {
     }
     var body: some View {
         Form {
-            Section("LVEF (%)") {
+            Section(L("LVEF (%)")) {
                 field("Baseline LVEF", $baselineEF, "e.g. 62")
                 field("Current LVEF", $currentEF, "e.g. 55")
             }
             Section {
                 field("Baseline GLS", $baselineGLS, "e.g. -20")
                 field("Current GLS", $currentGLS, "e.g. -16.5")
-            } header: { Text("Global longitudinal strain (%)") } footer: { Text("Enter GLS as measured (negative values). Same vendor and software as baseline.") }
-            Section { Toggle("New rise in troponin or natriuretic peptide", isOn: $biomarker) }
+            } header: { Text(L("Global longitudinal strain (%)")) } footer: { Text(L("Enter GLS as measured (negative values). Same vendor and software as baseline.")) }
+            Section { Toggle(L("New rise in troponin or natriuretic peptide"), isOn: $biomarker) }
             if let r = result {
-                Section("Classification") {
+                Section(L("Classification")) {
                     StatusBanner(kind: r.kind, title: r.grade, detail: r.reason).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                    if let d = r.efDrop { LabeledContent("LVEF change", value: String(format: "%+.1f points", -d)) }
-                    if let g = r.glsDecline { LabeledContent("Relative GLS decline", value: String(format: "%.1f%%", g)) }
+                    if let d = r.efDrop { LabeledContent(L("LVEF change"), value: String(format: "%+.1f points", -d)) }
+                    if let g = r.glsDecline { LabeledContent(L("Relative GLS decline"), value: String(format: "%.1f%%", g)) }
                     ForEach(r.notes, id: \.self) { Text("• " + $0).font(.footnote).foregroundStyle(.secondary) }
                 }
-                Section("Evidence") {
-                    ForEach(r.refs, id: \.self) { k in if let ref = model.catalog?.references[k], let url = URL(string: ref.url) { Link("\(ref.title) · \(ref.year)", destination: url).font(.footnote) } }
+                Section(L("Evidence")) {
+                    ForEach(r.refs, id: \.self) { k in if let ref = model.catalog?.references[k], let url = URL(string: ref.url) { Link(L("\(ref.title) · \(ref.year)"), destination: url).font(.footnote) } }
                 }
             }
         }
-        .navigationTitle("CTRCD classifier").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(L("CTRCD classifier")).navigationBarTitleDisplayMode(.inline)
     }
     func field(_ label: String, _ value: Binding<String>, _ hint: String) -> some View {
         HStack {
-            Text(label)
+            Text(L(label))
             Spacer()
             TextField(hint, text: value).keyboardType(.numbersAndPunctuation).multilineTextAlignment(.trailing).frame(maxWidth: 120)
         }

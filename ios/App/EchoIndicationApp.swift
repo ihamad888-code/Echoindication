@@ -15,7 +15,10 @@ struct Reference: Codable { let title: String; let year: String; let url: String
 struct Catalog: Codable {
     let pathways: [Pathway]; let stroke: [String:[String:String]]; let periop: [String:[String:String]]; let glossary: [Term]; let references: [String:Reference]
     let categories: [PathwayCategory]?; let version: String?; let ruleset: String?
+    let forms: [String: SmartForm]?
 }
+struct SmartForm: Codable { let title: String; let order: [String]; let names: [String: String]; let labels: [String: [String: String]]; let help: [String: String]? }
+struct ExplainItem: Codable, Hashable { let item: String; let why: String }
 struct Branch: Codable { let status: String; let why: String; let missing: [String] }
 struct Venue: Codable { let status: String; let why: String; let missing: [String]; let policy: String; let action: String }
 struct ActionSummary: Codable { let headline: String; let indication: String; let site: String; let action: String; let why: String; let classification: String; let classificationReason: String; let scope: String; let formalAUC: String }
@@ -25,6 +28,7 @@ struct Details: Codable {
     let confirmed: [String]; let missing: [String]; let reason: String; let priorityReason: String; let pre: String; let sequence: String; let override: String
     let adaptive: Adaptive; let venue: Venue; let summary: ActionSummary; let stroke: [String:Branch]?; let perioperative: Stress?
     let trigger: String?
+    let explain: [ExplainItem]?; let explainTitle: String?; let upgrade: [String]?; let upgradeTitle: String?
 }
 struct FormConstraints: Codable { let disabled: [String:[String]]; let inactive: [String:String]; let notes: [String] }
 struct Decision: Codable {
@@ -36,6 +40,7 @@ struct Candidate: Codable, Identifiable { var id: String { field }; let field: S
 struct Capture: Codable { let candidates: [Candidate]; let conflicts: [String] }
 struct CaseInput: Codable {
     var age = 0; var setting = ""; var stability = "unknown"; var prior = "unknown"; var scenario = ""; var facts: [String] = []; var stroke: [String:String] = [:]; var periop: [String:String] = [:]; var venue: [String:String] = [:]; var ecg = ""
+    var form: [String:String] = [:]; var change = ""; var lang = "en"
 }
 struct SavedReport: Identifiable, Codable {
     let id: String; let date: Date; let title: String; let result: Decision; let json: String
@@ -52,7 +57,7 @@ enum EngineFailure: LocalizedError {
 }
 enum ToolRoute: Hashable { case surveillance, reference, ctrcd }
 
-let appVersion = "2.0.3"
+let appVersion = "2.1.0"
 let medicalNotice = "EchoIndication is an educational and research decision-support prototype. It does not replace physician judgment, direct patient evaluation, official guidelines or institutional policy. A qualified clinician must independently review every output. Do not use it for real patient care, referral rejection, discharge authorization or urgent clinical decisions. Use synthetic data only."
 
 // MARK: - App model
@@ -82,7 +87,7 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
         guard let url = Bundle.main.url(forResource: "Engine", withExtension: "js"), let code = try? String(contentsOf: url, encoding: .utf8), let engine else { problem = "Clinical engine missing. Rebuild the app."; return }
         engine.evaluateScript(code)
         do {
-            catalog = try decode(Catalog.self, call("nativeCatalog", []))
+            catalog = try decode(Catalog.self, call("nativeCatalog", [Lang.current]))
             references = try decode([ReferenceCard].self, call("nativeReference", []))
         } catch { problem = error.localizedDescription }
         reports = loadReports()
@@ -99,6 +104,11 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
         guard let data = try? JSONSerialization.data(withJSONObject: object) else { return "{}" }
         return String(decoding: data, as: UTF8.self)
     }
+
+    func reloadCatalog() {
+        if let raw = try? call("nativeCatalog", [Lang.current]), let c = try? decode(Catalog.self, raw) { catalog = c }
+    }
+    var smartForm: SmartForm? { catalog?.forms?[input.scenario] }
 
     // Catalog helpers
     var pathway: Pathway? { catalog?.pathways.first { $0.id == input.scenario } }
@@ -117,7 +127,7 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
     }
     func start(pathway id: String) { start(); setPath(id) }
     func setPath(_ id: String) {
-        if input.scenario != id { input.scenario = id; input.facts = []; input.stroke = [:]; input.periop = [:]; input.venue = [:]; invalidate() }
+        if input.scenario != id { input.scenario = id; input.facts = []; input.stroke = [:]; input.periop = [:]; input.form = [:]; input.venue = [:]; invalidate() }
     }
     func toggleFact(_ id: String, _ on: Bool) {
         if on { if !input.facts.contains(id) { input.facts.append(id) } } else { input.facts.removeAll { $0 == id } }
@@ -158,6 +168,7 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
     func assess() {
         guard approved, catalog != nil else { return }
         input.age = Int(age) ?? 0
+        input.lang = Lang.current
         do {
             let id = UUID().uuidString, now = Date()
             let raw = String(decoding: try JSONEncoder().encode(input), as: UTF8.self)
@@ -189,6 +200,7 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
             var changed = false
             if let k = constraints("stroke", input.stroke) { let c = cleaned(input.stroke, k); if c != input.stroke { input.stroke = c; changed = true } }
             if let k = constraints("periop", input.periop) { let c = cleaned(input.periop, k); if c != input.periop { input.periop = c; changed = true } }
+            if smartForm != nil, let k = constraints(input.scenario, input.form) { let c = cleaned(input.form, k); if c != input.form { input.form = c; changed = true } }
             if !changed { break }
         }
     }
@@ -256,6 +268,7 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
     @AppStorage("largeText") private var largeText = false
     @AppStorage("noticeAcceptedV2") private var accepted = false
     @AppStorage("requireBiometric") private var requireBiometric = false
+    @AppStorage("language") private var language = "en"
     @State private var locked = true
     var body: some Scene {
         WindowGroup {
@@ -265,6 +278,9 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
                 else { RootView(model: model) }
             }
             .tint(Brand.ocean)
+            .environment(\.layoutDirection, language == "ar" ? .rightToLeft : .leftToRight)
+            .id(language)
+            .onChange(of: language) { _, _ in model.reloadCatalog() }
             .preferredColorScheme(appearance == "Dark" ? .dark : appearance == "Light" ? .light : nil)
             .dynamicTypeSize(largeText ? DynamicTypeSize.xLarge ... DynamicTypeSize.accessibility5 : DynamicTypeSize.xSmall ... DynamicTypeSize.accessibility5)
             .onChange(of: phase) { _, newPhase in if newPhase == .background { locked = true } }
@@ -276,11 +292,11 @@ struct RootView: View {
     @ObservedObject var model: AppModel
     var body: some View {
         TabView(selection: $model.tab) {
-            NavigationStack { HomeView(model: model) }.tabItem { Label("Home", systemImage: "house.fill") }.tag(0)
-            NavigationStack { AssessView(model: model) }.tabItem { Label("Assess", systemImage: "stethoscope") }.tag(1)
-            NavigationStack(path: $model.toolsPath) { ToolsView(model: model) }.tabItem { Label("Tools", systemImage: "slider.horizontal.3") }.tag(2)
-            NavigationStack { LibraryView(model: model) }.tabItem { Label("Library", systemImage: "books.vertical.fill") }.tag(3)
-            NavigationStack { ReportsView(model: model) }.tabItem { Label("Reports", systemImage: "doc.text.fill") }.tag(4)
+            NavigationStack { HomeView(model: model) }.tabItem { Label(L("Home"), systemImage: "house.fill") }.tag(0)
+            NavigationStack { AssessView(model: model) }.tabItem { Label(L("Assess"), systemImage: "stethoscope") }.tag(1)
+            NavigationStack(path: $model.toolsPath) { ToolsView(model: model) }.tabItem { Label(L("Tools"), systemImage: "slider.horizontal.3") }.tag(2)
+            NavigationStack { LibraryView(model: model) }.tabItem { Label(L("Library"), systemImage: "books.vertical.fill") }.tag(3)
+            NavigationStack { ReportsView(model: model) }.tabItem { Label(L("Reports"), systemImage: "doc.text.fill") }.tag(4)
         }
     }
 }
@@ -295,17 +311,17 @@ struct Welcome: View {
                 HStack(spacing: 14) {
                     Image(systemName: "waveform.path.ecg.rectangle.fill").font(.system(size: 46)).foregroundStyle(Brand.gradient).accessibilityHidden(true)
                     VStack(alignment: .leading) {
-                        Text("EchoIndication").font(.system(.largeTitle, design: .rounded).bold())
-                        Text("Right echo. Right time. Right indication.").font(.subheadline).foregroundStyle(.secondary)
+                        Text(L("EchoIndication")).font(.system(.largeTitle, design: .rounded).bold())
+                        Text(L("Right echo. Right time. Right indication.")).font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
-                Hero(eyebrow: "Version \(appVersion)", title: "Evidence. Clarity. Judgment.", subtitle: "Structured referral review, surveillance planning and severity references — every output explains its reasoning.")
-                feature("checklist.checked", "34 evidence-linked pathways", "Valve, HF, stroke, perioperative, oncology, pregnancy and more.")
+                Hero(eyebrow: L("Version \(appVersion)"), title: L("Evidence. Clarity. Judgment."), subtitle: L("Structured referral review, surveillance planning and severity references — every output explains its reasoning."))
+                feature("checklist.checked", "35 evidence-linked pathways", "Valve, HF, stroke, perioperative, oncology, pregnancy and more.")
                 feature("calendar.badge.clock", "Clinical tools", "Valve surveillance planner, severity cards and CTRCD classifier.")
                 feature("lock.shield", "Private by design", "Text recognition runs on the device. Reports stay in memory unless you choose otherwise.")
-                Panel(title: "Important medical notice", icon: "shield.lefthalf.filled", tint: Brand.coral) { Text(medicalNotice).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
-                Toggle("I understand the research-use limitations", isOn: $agree).font(.subheadline)
-                Button(action: onContinue) { Text("Enter workspace").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8) }
+                Panel(title: L("Important medical notice"), icon: "shield.lefthalf.filled", tint: Brand.coral) { Text(L(medicalNotice)).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
+                Toggle(L("I understand the research-use limitations"), isOn: $agree).font(.subheadline)
+                Button(action: onContinue) { Text(L("Enter workspace")).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8) }
                     .buttonStyle(.borderedProminent).disabled(!agree)
             }.padding(22)
         }.background(Brand.canvas)
@@ -313,7 +329,7 @@ struct Welcome: View {
     func feature(_ icon: String, _ title: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: icon).font(.title3).foregroundStyle(Brand.ocean).frame(width: 30)
-            VStack(alignment: .leading, spacing: 3) { Text(title).font(.headline); Text(text).font(.subheadline).foregroundStyle(.secondary) }
+            VStack(alignment: .leading, spacing: 3) { Text(L(title)).font(.headline); Text(L(text)).font(.subheadline).foregroundStyle(.secondary) }
         }
     }
 }
@@ -325,9 +341,9 @@ struct LockView: View {
         VStack(spacing: 22) {
             Spacer()
             Image(systemName: "lock.shield.fill").font(.system(size: 64)).foregroundStyle(Brand.gradient)
-            Text("EchoIndication is locked").font(.title2.bold())
-            Text("Authenticate to continue.").foregroundStyle(.secondary)
-            Button { authenticate() } label: { Label("Unlock", systemImage: "faceid").font(.headline).frame(maxWidth: 240).padding(.vertical, 6) }
+            Text(L("EchoIndication is locked")).font(.title2.bold())
+            Text(L("Authenticate to continue.")).foregroundStyle(.secondary)
+            Button { authenticate() } label: { Label(L("Unlock"), systemImage: "faceid").font(.headline).frame(maxWidth: 240).padding(.vertical, 6) }
                 .buttonStyle(.borderedProminent)
             if !message.isEmpty { Text(message).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center) }
             Spacer()
@@ -339,12 +355,12 @@ struct LockView: View {
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
-            message = "Device authentication is unavailable. Turn off the lock in Settings."
+            message = L("Device authentication is unavailable. Turn off the lock in Settings.")
             onUnlock(); return
         }
         context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock EchoIndication") { success, _ in
             DispatchQueue.main.async {
-                if success { onUnlock() } else { message = "Authentication failed. Try again." }
+                if success { onUnlock() } else { message = L("Authentication failed. Try again.") }
             }
         }
     }

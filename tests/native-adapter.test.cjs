@@ -257,7 +257,7 @@ const cases=[
   ]
 ];
 for(const [name,input,status] of cases){const {result:r,report}=JSON.parse(run.assess(JSON.stringify(input),JSON.stringify({"id":"test","time":"2026-12-06T00:00:00Z"})));assert.equal(r.status,status,name);for(const k of ['status','kind','priority','modality','adjunct','rationale'])assert.equal(typeof r[k],'string');for(const k of ['reason','priorityReason','pre','sequence','override'])assert.equal(typeof r.details[k],'string');assert.ok(r.details.venue.status&&r.details.adaptive.completeness&&report.report_id);}
-assert.equal(run.catalog.glossary.length,87);assert.equal(run.catalog.pathways.length,34);
+assert.equal(run.catalog.glossary.length,87);assert.equal(run.catalog.pathways.length,35);
 console.log('Native adapter checks passed');
 
 const base={age:60,setting:"Inpatient",stability:"stable",prior:"none",scenario:"htn",facts:["htn_bp","htn_value"],venue:{impact:"no",discharge:"yes",followup:"yes",risk:"yes",timing:"routine"},stroke:{},periop:{}};

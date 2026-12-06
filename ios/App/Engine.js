@@ -618,3 +618,185 @@ nativeAssess=function(json,meta){
  o.report.recommended_review_action=d.venue.action;delete o.report.override_trigger;
  return JSON.stringify(o);
 };
+
+/* ===================== 2.1 Smart reasoning module =====================
+   1) Repeat / follow-up echo: separates CHANGE IN CLINICAL STATUS (interval since the last study is
+      irrelevant) from PLANNED FOLLOW-UP of a known finding (finding-specific intervals, early repeat
+      only with a trigger or a management question) and from routine repeats.
+   2) Explanations: every unresolved decision lists each missing item and why it matters; every
+      low-yield decision lists what would change it.
+   3) Arabic output (clinical terminology kept in English). Synthetic research use only.
+======================================================================== */
+const APP_VERSION_21='2.1.0';
+Object.assign(refs,{
+ lvThrombus:{title:'AHA Scientific Statement · LV thrombus management',year:'2022 · statement',url:'https://doi.org/10.1161/STR.0000000000000405',note:'Imaging and anticoagulation duration for LV thrombus.'},
+ ie2023:{title:'ESC · Infective endocarditis',year:'2023 · guideline',url:'https://doi.org/10.1093/eurheartj/ehad193',note:'Repeat TTE / TEE with clinical change and at completion of therapy.'},
+ pe2019:{title:'ESC / ERS · Acute pulmonary embolism',year:'2019 · guideline',url:'https://doi.org/10.1093/eurheartj/ehz405',note:'Follow-up echo when dyspnoea or limitation persists after PE.'}
+});
+const L21=(lang,en,ar)=>lang==='ar'?ar:en;
+const followupForm={
+ order:['reason','change','finding','interval','trigger','impact','quality'],
+ names:{reason:['Why is a repeat echo requested?','ما سبب طلب إعادة الإيكو؟'],change:['What changed clinically?','ما التغيّر السريري؟'],finding:['Which known finding is being followed?','ما الـ finding المعروف المطلوب متابعته؟'],interval:['Time since the last adequate echo','المدة منذ آخر إيكو كافٍ'],trigger:['Any new event since the last study?','هل حدث أي جديد منذ آخر دراسة؟'],impact:['Would the result change management now?','هل ستغيّر النتيجة الخطة العلاجية الآن؟'],quality:['Quality of the last study','جودة الدراسة السابقة']},
+ labels:{
+  reason:{'':['Not established','غير محدد'],change:['Change in clinical status','تغيّر في الحالة السريرية'],planned:['Planned follow-up of a known finding','متابعة مخططة لـ finding معروف'],routine:['Routine repeat — no change','إعادة روتينية — بدون تغيّر'],inadequate:['Previous study limited / non-diagnostic','الدراسة السابقة limited / non-diagnostic']},
+  change:{'':['Not established','غير محدد'],shock:['New hypotension / shock / haemodynamic deterioration','Hypotension / shock / تدهور hemodynamic جديد'],murmur:['New murmur','New murmur'],hf:['New or worsening HF symptoms / signs','أعراض أو علامات HF جديدة أو أسوأ'],chestpain:['Chest pain / suspected ACS or MI complication','Chest pain / اشتباه ACS أو مضاعفات MI'],arrhythmia:['New significant arrhythmia','Arrhythmia جديدة مهمة'],embolic:['New embolic event','Embolic event جديد'],fever:['Fever / bacteraemia — IE concern','Fever / bacteremia — اشتباه IE'],tamponade:['Suspected effusion / tamponade signs','اشتباه effusion / علامات tamponade'],procedure:['After a cardiac procedure — suspected complication','بعد procedure قلبي — اشتباه مضاعفة'],other:['Other new finding','Finding جديد آخر']},
+  finding:{'':['Not established','غير محدد'],lvthrombus:['LV thrombus on anticoagulation','LV thrombus على anticoagulation'],effusion:['Pericardial effusion','Pericardial effusion'],ie:['Endocarditis / vegetation on treatment','Endocarditis / vegetation تحت العلاج'],lvdysfunction:['LV dysfunction on GDMT','LV dysfunction على GDMT'],myocarditis:['Myocarditis recovery','تعافي Myocarditis'],valve:['Native valve disease','Native valve disease'],postvalve:['After TAVI / valve surgery — baseline','بعد TAVI / جراحة صمام — baseline'],pe:['After PE — RV strain','بعد PE — RV strain'],oncology:['Cardio-oncology surveillance','Cardio-oncology surveillance'],other:['Other known finding','Finding معروف آخر']},
+  interval:{'':['Not established','غير محدد'],lt1w:['Less than 1 week','أقل من أسبوع'],w1to4:['1–4 weeks','١–٤ أسابيع'],m1to3:['1–3 months','١–٣ أشهر'],m3to12:['3–12 months','٣–١٢ شهر'],gt1y:['More than 1 year','أكثر من سنة']},
+  trigger:{'':['Not established','غير محدد'],yes:['Yes — new symptom, embolism, bleeding or examination change','نعم — عرض جديد أو embolism أو bleeding أو تغيّر بالفحص'],no:['No — clinician verified','لا — تم التحقق']},
+  impact:{'':['Not established','غير محدد'],yes:['Yes — a decision depends on it','نعم — يعتمد عليها قرار'],no:['No — clinician verified','لا — تم التحقق']},
+  quality:{'':['Not established','غير محدد'],adequate:['Adequate','كافية'],limited:['Limited / non-diagnostic','Limited / non-diagnostic']}
+ },
+ help:{reason:['A change in clinical status justifies repeat echo regardless of how recent the last study was.','التغيّر في الحالة السريرية يبرر إعادة الإيكو مهما كانت آخر دراسة قريبة.'],trigger:['Examples: embolic event, bleeding forcing an anticoagulation decision, new symptoms, new murmur.','مثل: embolic event، أو bleeding يستدعي قرار بخصوص anticoagulation، أو أعراض جديدة، أو new murmur.'],impact:['e.g. stopping or continuing anticoagulation, drainage, surgery, device or discharge decision.','مثل: إيقاف أو استمرار anticoagulation، تصريف، جراحة، جهاز، أو قرار خروج.']}
+};
+function followupFormFor(lang){
+ const pick=a=>L21(lang,a[0],a[1]);
+ const labels={};for(const [f,opts] of Object.entries(followupForm.labels)){labels[f]={};for(const [k,v] of Object.entries(opts))labels[f][k]=pick(v);}
+ const names={},help={};for(const [f,v] of Object.entries(followupForm.names))names[f]=pick(v);for(const [f,v] of Object.entries(followupForm.help))help[f]=pick(v);
+ return {title:L21(lang,'Repeat / follow-up echo','إعادة / متابعة الإيكو'),order:followupForm.order,names,labels,help};
+}
+const changeInfo={
+ shock:{urg:'Urgent — same day; bedside TTE if needed',ar:'عاجل — نفس اليوم، وbedside TTE إذا لزم',why:['New hypotension or haemodynamic deterioration is a change in clinical status. Echo can show new LV / RV dysfunction, tamponade, an acute valve lesion, hypovolaemia or a mechanical complication. A recent normal study does not exclude a new process.','الـ Hypotension الجديد أو التدهور الـ hemodynamic تغيّر في الحالة السريرية. الإيكو يكشف LV / RV dysfunction جديد، أو tamponade، أو acute valve lesion، أو hypovolemia، أو mechanical complication. وجود إيكو طبيعي قريب لا ينفي وجود مشكلة جديدة.'],top:true},
+ murmur:{urg:'Urgent — same day',ar:'عاجل — نفس اليوم',why:['A new murmur may indicate acute valve regurgitation, VSD, papillary muscle rupture or endocarditis.','الـ New murmur قد يدل على acute regurgitation، أو VSD، أو papillary muscle rupture، أو endocarditis.'],top:true},
+ tamponade:{urg:'Urgent — same day; bedside TTE',ar:'عاجل — نفس اليوم، bedside TTE',why:['Suspected effusion or tamponade needs prompt assessment of size and haemodynamic effect.','اشتباه effusion أو tamponade يحتاج تقييم سريع للحجم والتأثير الـ hemodynamic.'],top:true},
+ chestpain:{urg:'Urgent — follow the ACS pathway; do not delay ECG / troponin',ar:'عاجل — حسب ACS pathway، ولا يؤخر ECG / troponin',why:['New chest pain may reflect ischaemia or an MI complication. Echo assesses regional wall motion and mechanical complications alongside the ACS pathway.','الـ Chest pain الجديد قد يدل على ischemia أو مضاعفات MI. الإيكو يقيّم regional wall motion والـ mechanical complications بجانب ACS pathway.'],top:true},
+ hf:{urg:'Prompt — within 24 h for inpatients',ar:'سريع — خلال ٢٤ ساعة للمنوّم',why:['New or worsening heart failure is a change in clinical status; reassess LV / RV function, valves and filling pressures.','الـ HF الجديد أو الأسوأ تغيّر سريري؛ يُعاد تقييم LV / RV function والصمامات والـ filling pressures.']},
+ arrhythmia:{urg:'Prompt — within 24 h for inpatients',ar:'سريع — خلال ٢٤ ساعة للمنوّم',why:['A new significant arrhythmia warrants reassessment for structural substrate, LV function and thrombus risk.','الـ Arrhythmia الجديدة تستدعي إعادة تقييم الـ structural substrate والـ LV function وخطر الـ thrombus.']},
+ embolic:{urg:'Prompt — within 24 h',ar:'سريع — خلال ٢٤ ساعة',why:['A new embolic event requires reassessment for a cardiac source (thrombus, vegetation, shunt).','الـ Embolic event الجديد يستدعي البحث عن مصدر قلبي (thrombus، vegetation، shunt).']},
+ fever:{urg:'Prompt — within 24 h; TEE per IE pathway',ar:'سريع — خلال ٢٤ ساعة، وTEE حسب IE pathway',why:['Fever or bacteraemia with an endocarditis concern justifies repeat imaging even after a recent negative TTE.','الـ Fever أو الـ bacteremia مع اشتباه endocarditis يبرر إعادة التصوير حتى بعد TTE سلبي قريب.']},
+ procedure:{urg:'Prompt — per procedural team',ar:'سريع — حسب فريق الـ procedure',why:['Suspected complication after a cardiac procedure (effusion, device or valve dysfunction) justifies prompt imaging.','اشتباه مضاعفة بعد procedure قلبي (effusion، أو خلل بالجهاز أو الصمام) يبرر تصوير سريع.']},
+ other:{urg:'Clinician-directed',ar:'حسب الطبيب المعالج',why:['A new clinical finding expected to alter cardiac structure or function can justify repeat echo.','أي finding سريري جديد متوقع يغيّر بنية أو وظيفة القلب قد يبرر إعادة الإيكو.']}
+};
+const findingInfo={
+ lvthrombus:{min:3,iv:['Usually re-imaged at about 3 months of anticoagulation to guide duration','عادةً يُعاد التصوير بعد حوالي ٣ أشهر من anticoagulation لتحديد مدته'],note:['Early repeat is not routine unless there is a new embolic event, bleeding forcing an anticoagulation decision, a mobile / protruding thrombus concern, or a management decision that depends on it. Consider UEA or CMR when TTE visualisation is limited.','الإعادة المبكرة غير روتينية إلا إذا حدث embolic event جديد، أو bleeding يستدعي قرار بخصوص anticoagulation، أو اشتباه thrombus متحرك / بارز، أو قرار علاجي يعتمد عليها. فكّر بـ UEA أو CMR إذا كانت رؤية الـ TTE محدودة.'],ref:'lvThrombus'},
+ effusion:{min:0,iv:['Interval depends on size and haemodynamic effect','المدة حسب الحجم والتأثير الـ hemodynamic'],note:['Moderate or large effusions, or reassessment after drainage, justify early repeat (days). Small stable asymptomatic effusions are usually followed over weeks to months.','الـ Effusion المتوسط أو الكبير، أو بعد التصريف، يبرر إعادة مبكرة (أيام). الصغير المستقر بدون أعراض يُتابع عادةً على أسابيع إلى أشهر.'],ref:'pericardial'},
+ ie:{min:0,iv:['Repeat with clinical change and at completion of antibiotic therapy','الإعادة عند التغيّر السريري وعند نهاية العلاج بالمضاد الحيوي'],note:['Persistent fever or bacteraemia, new murmur, embolism or heart failure justify repeat TTE / TEE at any time.','الـ Fever أو bacteremia المستمر، أو new murmur، أو embolism، أو HF يبرر TTE / TEE في أي وقت.'],ref:'ie2023'},
+ lvdysfunction:{min:3,iv:['Reassess after at least 3 months of optimised GDMT (40 days after MI, 90 days after revascularisation) for device decisions','إعادة التقييم بعد ٣ أشهر على الأقل من GDMT (٤٠ يوم بعد MI، ٩٠ يوم بعد revascularization) لقرار الجهاز'],note:['Earlier repeat only with clinical change or a pending decision.','الإعادة المبكرة فقط مع تغيّر سريري أو قرار معلّق.'],ref:'hf'},
+ myocarditis:{min:3,iv:['Reassess during follow-up, typically within 3–6 months and before return to sport','إعادة التقييم أثناء المتابعة، عادةً خلال ٣–٦ أشهر وقبل العودة للرياضة'],note:['Earlier repeat with symptoms, arrhythmia or HF.','الإعادة المبكرة مع أعراض أو arrhythmia أو HF.'],ref:'myo2025'},
+ valve:{min:12,iv:['Interval depends on lesion and severity — use the Valve surveillance planner','المدة حسب نوع الإصابة وشدتها — استخدم Valve surveillance planner'],note:['Symptom, examination or LV change brings imaging forward.','أي تغيّر بالأعراض أو الفحص أو الـ LV يقدّم موعد التصوير.'],ref:'vhd2020'},
+ postvalve:{min:1,iv:['Baseline TTE 1–3 months after TAVI or valve surgery','Baseline TTE بعد ١–٣ أشهر من TAVI أو جراحة الصمام'],note:['Earlier with symptoms, new murmur, haemolysis or suspected prosthetic dysfunction.','أبكر مع أعراض أو new murmur أو hemolysis أو اشتباه prosthetic dysfunction.'],ref:'vhd2020'},
+ pe:{min:3,iv:['Echo at 3–6 months if dyspnoea or functional limitation persists','إيكو بعد ٣–٦ أشهر إذا استمر ضيق التنفس أو محدودية الجهد'],note:['Screens for persistent RV dysfunction / CTEPH; earlier with clinical deterioration.','للكشف عن RV dysfunction مستمر / CTEPH؛ وأبكر مع أي تدهور.'],ref:'pe2019'},
+ oncology:{min:0,iv:['Per the oncology protocol timepoints','حسب مواعيد بروتوكول الأورام'],note:['Use the CTRCD classifier to interpret LVEF and GLS against baseline.','استخدم CTRCD classifier لتفسير LVEF و GLS مقارنة بالـ baseline.'],ref:'oncology2022'},
+ other:{min:0,iv:['Interval per the treating team','المدة حسب الفريق المعالج'],note:['State the specific question the repeat study must answer.','حدّد السؤال الذي يجب أن تجيب عليه الدراسة.'],ref:'bse'}
+};
+const intervalMonths={lt1w:0.2,w1to4:0.7,m1to3:2,m3to12:6,gt1y:15};
+const whyNeeded21={
+ reason:['Distinguishes a change in clinical status (interval irrelevant) from planned or routine follow-up.','يفرّق بين التغيّر السريري (المدة غير مهمة) والمتابعة المخططة أو الروتينية.'],
+ change:['The type of change sets urgency and what the study must look for.','نوع التغيّر يحدد الأولوية وما يجب البحث عنه.'],
+ finding:['Each known finding has its own follow-up interval.','لكل finding مدة متابعة خاصة.'],
+ interval:['Compared with the usual interval for this finding.','تُقارن بالمدة المعتادة لهذا الـ finding.'],
+ impact:['Early or routine repeats are justified when a decision depends on the result.','الإعادة المبكرة أو الروتينية مبررة إذا اعتمد عليها قرار.'],
+ trigger:['A new event justifies early repeat even inside the usual interval.','أي حدث جديد يبرر الإعادة المبكرة حتى داخل المدة المعتادة.']
+};
+function followupDecision(c){
+ const v=c.form||{},lang=c.lang,T=(a)=>L21(lang,a[0],a[1]),lab=(f)=>T(followupForm.labels[f][v[f]]||['','']);
+ const confirmed=Object.keys(followupForm.labels).filter(f=>v[f]).map(f=>T(followupForm.names[f])+': '+lab(f));
+ const missing=[],explain=[];const need=(f)=>{missing.push(T(followupForm.names[f]));explain.push({item:T(followupForm.names[f]),why:T(whyNeeded21[f]||['',''])});};
+ const base={pre:L21(lang,'Review the previous report and images, the clinical change and current haemodynamics.','راجع التقرير والصور السابقة، والتغيّر السريري، والحالة الـ hemodynamic الحالية.'),override:L21(lang,'New symptoms, deterioration or a new management question require reassessment. Research output only; never a reason to refuse care.','أي أعراض جديدة أو تدهور أو سؤال علاجي جديد يستدعي إعادة التقييم. هذه نتيجة بحثية فقط ولا تبرر رفض الرعاية.')};
+ const out=(o)=>({modality:'TTE',adjunct:'',questions:missing.length?missing:[L21(lang,'Confirm the specific question for the repeat study.','حدّد السؤال المطلوب من الدراسة.')],refs:o.refs||['bse','corr'],...o,details:{pathway:'Repeat / follow-up echo',confirmed,missing,reason:o.rationale,priorityReason:o.priorityReason||'',pre:base.pre,sequence:o.sequence||'',override:base.override,explain,upgrade:o.upgrade||[],adaptive:{completeness:missing.length?L21(lang,'NOT DETAILED — decision-critical information missing','غير مكتمل — معلومات أساسية ناقصة'):L21(lang,'Sufficient for this narrow research rule','كافية لهذه القاعدة'),critical:o.status==='Insufficient information'?missing:[],additional:o.status==='Insufficient information'?[]:missing,scope:L21(lang,'Only the verified question is assessed. Missing data are not negative findings.','يُقيَّم السؤال المحدد فقط. البيانات الناقصة ليست نتيجة سلبية.')}}});
+ const insufficient=(why)=>out({status:'Insufficient information',kind:'warn',priority:'Not assigned',modality:'Not assigned',adjunct:L21(lang,'Answer the listed questions','أجب على الأسئلة المذكورة'),rationale:why});
+ if(!c.age||c.age<18||c.age>120){missing.push(L21(lang,'Confirmed adult age','العمر (بالغ)'));explain.push({item:L21(lang,'Confirmed adult age','العمر (بالغ)'),why:L21(lang,'This prototype covers adults only.','النموذج للبالغين فقط.')});}
+ if(c.stability!=='stable'){missing.push(L21(lang,'Clinical stability','الاستقرار السريري'));explain.push({item:L21(lang,'Clinical stability','الاستقرار السريري'),why:L21(lang,'Instability overrides routine rules and changes urgency.','عدم الاستقرار يتجاوز القواعد الروتينية ويغيّر الأولوية.')});}
+ if(!v.reason)need('reason');
+ if(missing.length)return insufficient(L21(lang,'The reason for the repeat study is not established yet, so no decision is made. This does not mean echo is unnecessary.','سبب إعادة الدراسة غير محدد بعد، لذلك لم يُتخذ قرار. وهذا لا يعني أن الإيكو غير ضروري.'));
+ if(v.reason==='change'){
+  if(!v.change){need('change');return insufficient(L21(lang,'A change in clinical status was reported but not specified. Specify it to set urgency and the study focus.','تم ذكر تغيّر سريري لكن لم يُحدَّد. حدّده لتحديد الأولوية وتركيز الدراسة.'));}
+  const ci=changeInfo[v.change];
+  const intervalNote=v.interval&&intervalMonths[v.interval]<1?L21(lang,' The previous study was recent, but repeat echo is appropriate when clinical status changes, regardless of the interval.',' الدراسة السابقة قريبة، لكن إعادة الإيكو مناسبة عند تغيّر الحالة السريرية مهما كانت المدة.'):L21(lang,' Interval since the last study does not reduce appropriateness when the clinical status has changed.',' المدة منذ آخر دراسة لا تقلل من مناسبة الإيكو عند تغيّر الحالة.');
+  if(v.impact==='no')return out({status:'Imaging pathway may be appropriate',kind:'warn',priority:L21(lang,'Clinician-directed','حسب الطبيب'),adjunct:L21(lang,'Confirm the clinical question','حدّد السؤال السريري'),rationale:T(ci.why)+L21(lang,' The clinician indicated the result would not change management; confirm the question before imaging.',' أفاد الطبيب أن النتيجة لن تغيّر الخطة؛ تأكد من السؤال قبل التصوير.'),refs:['bse','corr']});
+  return out({status:'Indicated',kind:'ok',urgent:!!ci.top,priority:L21(lang,ci.urg,ci.ar),adjunct:L21(lang,'Focused comparison with the previous study','مقارنة مركّزة مع الدراسة السابقة'),rationale:T(ci.why)+intervalNote,priorityReason:L21(lang,'Urgency follows the type of clinical change, not the date of the last echo.','الأولوية حسب نوع التغيّر السريري وليس تاريخ آخر إيكو.'),sequence:L21(lang,'Do not delay resuscitation or the relevant acute pathway for echo.','لا تؤخر الإنعاش أو الـ acute pathway من أجل الإيكو.'),refs:v.change==='fever'?['ie2023','bse']:['bse','corr']});
+ }
+ if(v.reason==='planned'){
+  if(!v.finding)need('finding');if(!v.interval)need('interval');
+  if(missing.length)return insufficient(L21(lang,'Planned follow-up cannot be timed without the finding and the interval since the last study.','لا يمكن تحديد موعد المتابعة بدون الـ finding والمدة منذ آخر دراسة.'));
+  const fi=findingInfo[v.finding],months=intervalMonths[v.interval],early=months<fi.min;
+  const upgrade=[L21(lang,'A new embolic event, bleeding or new symptoms (trigger = yes)','حدث embolic جديد، أو bleeding، أو أعراض جديدة (trigger = نعم)'),L21(lang,'A management decision that depends on the result (impact = yes)','قرار علاجي يعتمد على النتيجة (impact = نعم)'),L21(lang,'Haemodynamic or examination change — use “Change in clinical status”','تغيّر hemodynamic أو بالفحص — اختر “تغيّر في الحالة السريرية”')];
+  const common={refs:[fi.ref,'bse'],adjunct:T(fi.iv),sequence:T(fi.note)};
+  if(v.trigger==='yes')return out({...common,status:'Indicated',kind:'ok',priority:L21(lang,'Prompt — team-directed','سريع — حسب الفريق'),rationale:L21(lang,'Planned follow-up with a new event since the last study: early repeat is justified even inside the usual interval. ','متابعة مخططة مع حدث جديد منذ آخر دراسة: الإعادة المبكرة مبررة حتى داخل المدة المعتادة. ')+T(fi.note)});
+  if(v.impact==='yes')return out({...common,status:'Indicated',kind:'ok',priority:L21(lang,'Team-directed — timed to the pending decision','حسب الفريق — مرتبط بالقرار المعلّق'),rationale:L21(lang,'A management decision depends on this follow-up study, so repeat imaging is justified now. Usual interval: ','قرار علاجي يعتمد على هذه المتابعة، لذلك الإعادة الآن مبررة. المدة المعتادة: ')+T(fi.iv)+'.'});
+  if(early){
+   if(!v.trigger)need('trigger');if(!v.impact)need('impact');
+   return out({...common,status:'Not routinely indicated',kind:'neutral',priority:L21(lang,'Not due yet — ','غير مستحق بعد — ')+T(fi.iv),modality:L21(lang,'No early routine repeat proposed','لا يُقترح إعادة روتينية مبكرة'),rationale:L21(lang,'This is earlier than the usual follow-up interval for this finding and no new event or pending decision was confirmed. ','هذا أبكر من مدة المتابعة المعتادة لهذا الـ finding، ولم يُؤكَّد حدث جديد أو قرار معلّق. ')+T(fi.note),upgrade});
+  }
+  if(v.impact==='no')return out({...common,status:'Not routinely indicated',kind:'neutral',priority:L21(lang,'No repeat proposed now','لا يُقترح إعادة الآن'),modality:L21(lang,'No routine repeat proposed','لا يُقترح إعادة روتينية'),rationale:L21(lang,'The follow-up interval has been reached, but the clinician confirmed the result would not change management.','وصلت مدة المتابعة، لكن الطبيب أكد أن النتيجة لن تغيّر الخطة.'),upgrade});
+  return out({...common,status:'Indicated',kind:'ok',priority:L21(lang,'Follow-up due — ','المتابعة مستحقة — ')+T(fi.iv),rationale:L21(lang,'The usual follow-up interval for this finding has been reached. ','وصلت مدة المتابعة المعتادة لهذا الـ finding. ')+T(fi.note)});
+ }
+ if(v.reason==='inadequate'){
+  if(v.impact==='no')return out({status:'Not routinely indicated',kind:'neutral',priority:L21(lang,'No repeat proposed','لا يُقترح إعادة'),modality:L21(lang,'No routine repeat proposed','لا يُقترح إعادة روتينية'),rationale:L21(lang,'The previous study was limited, but the clinician confirmed the answer would not change management.','الدراسة السابقة limited، لكن الطبيب أكد أن الإجابة لن تغيّر الخطة.')});
+  return out({status:'Indicated',kind:'ok',priority:L21(lang,'Per original indication','حسب الـ indication الأصلي'),adjunct:L21(lang,'Optimised TTE with UEA, or TEE / CMR for the unanswered question','TTE محسّن مع UEA، أو TEE / CMR للسؤال غير المُجاب'),rationale:L21(lang,'The previous study did not answer the clinical question. Repeat with optimisation (UEA, positioning) or an alternative modality targeted to the unanswered question.','الدراسة السابقة لم تجب على السؤال السريري. تُعاد مع تحسين (UEA، وضعية) أو بوسيلة بديلة موجهة للسؤال غير المُجاب.'),refs:['contrast','bse']});
+ }
+ // routine
+ const upgrade=[L21(lang,'New symptoms, signs or haemodynamic change','أعراض أو علامات أو تغيّر hemodynamic جديد'),L21(lang,'A finding that is due for planned follow-up','finding مستحق للمتابعة المخططة'),L21(lang,'A management decision that depends on the result','قرار علاجي يعتمد على النتيجة'),L21(lang,'The previous study was limited or non-diagnostic','الدراسة السابقة limited أو non-diagnostic')];
+ if(v.impact==='yes')return out({status:'Imaging pathway may be appropriate',kind:'warn',priority:L21(lang,'Clinician-directed','حسب الطبيب'),adjunct:L21(lang,'Specify the decision that depends on the study','حدّد القرار المعتمد على الدراسة'),rationale:L21(lang,'No clinical change was reported, but a management decision depends on the result. State the specific question; consider “Planned follow-up” if a known finding is being tracked.','لم يُذكر تغيّر سريري، لكن قرار علاجي يعتمد على النتيجة. حدّد السؤال، واختر “متابعة مخططة” إذا كان هناك finding معروف.')});
+ if(!v.impact)need('impact');
+ return out({status:'Not routinely indicated',kind:'neutral',priority:L21(lang,'No repeat proposed','لا يُقترح إعادة'),modality:L21(lang,'No routine repeat proposed','لا يُقترح إعادة روتينية'),rationale:L21(lang,'A routine repeat without clinical change, planned follow-up or a management question is generally low yield. This is not permission to cancel; see what would change the result.','الإعادة الروتينية بدون تغيّر سريري أو متابعة مخططة أو سؤال علاجي غالباً قليلة الفائدة. هذا ليس إذناً بالإلغاء؛ راجع ما الذي يغيّر النتيجة.'),upgrade});
+}
+detailedPathways.push({id:'followup',label:'Repeat echo — clinical change or planned follow-up',facts:[],status:'',kind:'',priority:'',modality:'TTE',adjunct:'',rationale:'',pre:'',sequence:'',refs:['bse'],history:''});
+nativeNames.followup='Repeat echo — clinical change or planned follow-up';qs.followup=[];
+pathwayCategories2['Repeat & follow-up']=['followup','repeat'];
+pathwayCategories2['Heart failure & cardiomyopathy']=pathwayCategories2['Heart failure & cardiomyopathy'].filter(x=>x!=='repeat');
+priorityExplanation.followup='Urgency follows the type of clinical change; planned follow-up follows finding-specific intervals.';
+const evalPre21=evaluate;
+evaluate=function(c){return c.scenario==='followup'&&c.stability!=='unstable'?followupDecision(c):evalPre21(c);};
+const constraintsPre21=constraintsFor;
+constraintsFor=function(form,v){
+ if(form!=='followup')return constraintsPre21(form,v);
+ const inactive={},disabled={},notes=[];
+ const lock=(fs,why)=>fs.forEach(f=>inactive[f]=why);
+ if(v.reason!=='change')lock(['change'],'Only for a change in clinical status.');
+ if(v.reason!=='planned')lock(['finding','trigger'],'Only for planned follow-up of a known finding.');
+ if(v.reason==='change')lock(['finding','trigger','quality'],'Not needed — a clinical change justifies repeat regardless of prior findings or interval.');
+ if(v.reason==='routine'||v.reason==='inadequate')lock(['interval'],'Not needed for this reason.');
+ if(v.reason==='planned'||v.reason==='routine'||v.reason==='change')lock(['quality'],'Not needed for this reason.');
+ return {disabled,inactive,notes};
+};
+
+/* ---------- Explanations for every pathway + Arabic display text ---------- */
+const factHelp21={};for(const list of Object.values(qs))for(const f of (list||[]))if(f&&f[1])factHelp21[f[1]]=f[2]||'';
+const baseWhy21={'Confirmed adult age (18–120 years in this prototype)':['This prototype covers adults only.','النموذج للبالغين فقط.'],'Care setting':['Needed to set urgency and site of care.','مطلوب لتحديد الأولوية ومكان الإجراء.'],'Clinical stability and acute red flags':['Instability overrides routine rules.','عدم الاستقرار يتجاوز القواعد الروتينية.'],'Specific clinical referral question':['A decision needs a defined question.','القرار يحتاج سؤال سريري محدد.'],'Previous adequate echocardiogram and date':['A repeat decision depends on the previous study and its date.','قرار الإعادة يعتمد على الدراسة السابقة وتاريخها.']};
+const genericUpgrade21=lang=>[L21(lang,'New symptoms, signs or haemodynamic change since the last assessment','أعراض أو علامات أو تغيّر hemodynamic جديد منذ آخر تقييم'),L21(lang,'A new finding expected to change management','finding جديد متوقع أن يغيّر الخطة'),L21(lang,'Guideline surveillance that is due','متابعة مستحقة حسب الـ guideline'),L21(lang,'A previous study that was limited or non-diagnostic','دراسة سابقة limited أو non-diagnostic')];
+const AR21={
+ 'Indicated':'مستطب (Indicated)','Not routinely indicated':'غير مستطب روتينياً','Insufficient information':'معلومات غير كافية','Imaging pathway may be appropriate':'قد يكون التصوير مناسباً','Routine TTE not indicated':'Routine TTE غير مستطب','Focused imaging only if it changes immediate care':'Focused imaging فقط إذا غيّر الرعاية الفورية',
+ 'NOT DETAILED — clarify before decision':'غير مكتمل — وضّح قبل القرار','NOT ROUTINELY INDICATED':'غير مستطب روتينياً','IMMEDIATE CLINICAL REVIEW':'مراجعة سريرية فورية','REVIEW REQUIRED — conflicting priorities':'يحتاج مراجعة — أولويات متعارضة','RESTING TTE NOT INDICATED':'Resting TTE غير مستطب','ROUTINE TTE NOT INDICATED':'Routine TTE غير مستطب','DO NOT DELAY SURGERY — FOCUSED ECHO ONLY IF DIRECTED':'لا تؤخر العملية — Focused echo فقط عند الطلب',
+ 'Not detailed':'غير مكتمل','Immediate clinical review':'مراجعة سريرية فورية','Team-directed focused imaging':'Focused imaging حسب الفريق','Outside scope':'خارج النطاق'
+};
+const tr21=(s,lang)=>lang==='ar'&&AR21[s]?AR21[s]:s;
+const nativeAssess21=nativeAssess;
+nativeAssess=function(json,meta){
+ const c=JSON.parse(json),lang=c.lang==='ar'?'ar':'en';
+ const o=JSON.parse(nativeAssess21(json,meta)),r=o.result,d=r.details;
+ // Explain every unresolved item.
+ if(!d.explain||!d.explain.length){
+  const items=(d.adaptive&&d.adaptive.critical&&d.adaptive.critical.length?d.adaptive.critical:(r.status==='Insufficient information'?d.missing||[]:[]));
+  d.explain=items.map(x=>({item:x,why:baseWhy21[x]?L21(lang,baseWhy21[x][0],baseWhy21[x][1]):(factHelp21[x]||L21(lang,'Required by this pathway before a decision can be made.','مطلوب في هذا المسار قبل اتخاذ القرار.'))}));
+ }
+ if(r.status==='Insufficient information'&&d.explain.length){
+  d.explainTitle=L21(lang,'No decision yet — '+d.explain.length+' item'+(d.explain.length>1?'s':'')+' to confirm','لم يُتخذ قرار — '+d.explain.length+' عنصر يحتاج تأكيد');
+ }
+ // What would change a low-yield result.
+ if(r.status==='Not routinely indicated'&&(!d.upgrade||!d.upgrade.length))d.upgrade=genericUpgrade21(lang);
+ if(d.upgrade&&d.upgrade.length)d.upgradeTitle=L21(lang,'This result would change if','تتغيّر النتيجة إذا');
+ // Reported change in status overrides a low-yield repeat elsewhere.
+ if(c.change==='yes'&&c.scenario!=='followup'&&r.status==='Not routinely indicated'){
+  r.status='Imaging pathway may be appropriate';r.kind='warn';
+  r.rationale=L21(lang,'A change in clinical status since the last echo was reported. A recent prior study does not make a repeat inappropriate; use “Repeat echo — clinical change or planned follow-up” to specify the change. ','تم الإبلاغ عن تغيّر سريري منذ آخر إيكو. وجود دراسة قريبة لا يجعل الإعادة غير مناسبة؛ استخدم مسار “إعادة الإيكو — تغيّر سريري أو متابعة مخططة” لتحديد التغيّر. ')+r.rationale;
+  d.summary.headline=L21(lang,'REVIEW — CLINICAL CHANGE REPORTED','مراجعة — تم الإبلاغ عن تغيّر سريري');d.summary.classification=L21(lang,'Clinical change — reassess','تغيّر سريري — أعد التقييم');d.summary.classificationReason=r.rationale;
+ }
+ // Follow-up pathway: site of care and summary.
+ if(c.scenario==='followup'&&c.stability!=='unstable'){
+  const urgent=r.urgent;delete r.urgent;
+  if(r.status==='Indicated'){d.summary.headline=urgent?L21(lang,'REPEAT ECHO INDICATED — URGENT','إعادة الإيكو مستطبة — عاجل'):L21(lang,'REPEAT ECHO INDICATED','إعادة الإيكو مستطبة');d.summary.classification=L21(lang,'Indicated','مستطب (Indicated)');}
+  else if(r.status==='Not routinely indicated'){d.summary.headline=L21(lang,'NOT DUE / NOT ROUTINELY INDICATED NOW','غير مستحق / غير مستطب روتينياً الآن');d.summary.classification=L21(lang,'Not routinely indicated now','غير مستطب روتينياً الآن');}
+  d.summary.classificationReason=r.rationale;
+  if(urgent){d.venue={...d.venue,status:L21(lang,'Inpatient — same day','منوّم — نفس اليوم'),why:L21(lang,'Haemodynamic or potentially life-threatening change.','تغيّر hemodynamic أو قد يهدد الحياة.'),missing:[],action:L21(lang,'Perform focused TTE today; escalate to the acute team.','أجرِ Focused TTE اليوم وصعّد للفريق الحاد.')};d.summary.site=d.venue.status;d.summary.action=d.venue.action;}
+ }
+ // Arabic display text.
+ if(lang==='ar'){
+  for(const k of ['headline','classification','indication'])if(d.summary[k])d.summary[k]=tr21(d.summary[k],lang);
+  if(d.summary.headline&&d.summary.headline.startsWith('CONSIDER '))d.summary.headline=d.summary.headline.replace('CONSIDER ','يُقترح ');
+ }
+ o.report.app_version=APP_VERSION_21;o.report.ruleset_version=APP_VERSION_21;o.report.software_version=APP_VERSION_21;
+ o.report.assessment.explain=d.explain;o.report.assessment.would_change_if=d.upgrade||[];
+ return JSON.stringify(o);
+};
+const nativeCatalog21=nativeCatalog;
+nativeCatalog=function(lang){const o=JSON.parse(nativeCatalog21());o.version=APP_VERSION_21;o.ruleset=APP_VERSION_21;o.categories=Object.entries(pathwayCategories2).map(([name,ids])=>({name,ids:ids.filter(i=>nativeNames[i])}));const rep=o.categories.findIndex(x=>x.name==='Repeat & follow-up');if(rep>0)o.categories.unshift(o.categories.splice(rep,1)[0]);o.forms={followup:followupFormFor(lang==='ar'?'ar':'en')};return JSON.stringify(o);};
