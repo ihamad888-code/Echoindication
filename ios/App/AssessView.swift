@@ -168,8 +168,8 @@ struct AssessView: View {
                     Button { model.toolsPath = [.ctrcd]; model.tab = 2 } label: { Label("Open CTRCD classifier", systemImage: "waveform.path") }.font(.subheadline)
                 }
             }
-            if model.isStroke { specialized("Stroke & TIA", fields: model.catalog?.stroke ?? [:], order: ["event", "phase", "mechanism", "brain", "rhythm", "cardiac", "impact", "shunt", "pfoimpact", "prior", "bubblePrior", "tee"], values: $model.input.stroke) }
-            if model.isPreop { specialized("Perioperative review", fields: model.catalog?.periop ?? [:], order: ["operation", "timing", "risk", "cardiac", "prior", "independent", "capacity", "overall", "ischemia", "stresssafe"], values: $model.input.periop) }
+            if model.isStroke { specialized("Stroke & TIA", form: "stroke", fields: model.catalog?.stroke ?? [:], order: ["event", "phase", "mechanism", "brain", "rhythm", "cardiac", "impact", "shunt", "pfoimpact", "prior", "bubblePrior", "tee"], values: $model.input.stroke) }
+            if model.isPreop { specialized("Perioperative review", form: "periop", fields: model.catalog?.periop ?? [:], order: ["operation", "timing", "risk", "cardiac", "prior", "independent", "capacity", "overall", "ischemia", "stresssafe"], values: $model.input.periop) }
             let terms = model.contextualTerms
             if !terms.isEmpty {
                 Panel(title: "Terms in this case", icon: "book") {
@@ -222,12 +222,36 @@ struct AssessView: View {
     }
 
     // Helpers
-    func specialized(_ title: String, fields: [String: [String: String]], order: [String], values: Binding<[String: String]>) -> some View {
-        Panel(title: title, icon: "list.bullet.clipboard") {
-            ForEach(order.filter { fields[$0] != nil }, id: \.self) { k in
-                choice(fieldName(k), selection: Binding(get: { values.wrappedValue[k, default: ""] }, set: { values.wrappedValue[k] = $0; model.invalidate() }), options: fields[k] ?? [:])
+    func specialized(_ title: String, form: String, fields: [String: [String: String]], order: [String], values: Binding<[String: String]>) -> some View {
+        let k = model.constraints(form, values.wrappedValue)
+        return Panel(title: title, icon: "list.bullet.clipboard") {
+            ForEach(order.filter { fields[$0] != nil }, id: \.self) { key in
+                if let reason = k?.inactive[key] {
+                    lockedField(fieldName(key), reason: reason)
+                } else {
+                    let blocked = Set(k?.disabled[key] ?? [])
+                    let allowed = (fields[key] ?? [:]).filter { $0.key.isEmpty || !blocked.contains($0.key) }
+                    choice(fieldName(key), selection: Binding(get: { values.wrappedValue[key, default: ""] }, set: { values.wrappedValue[key] = $0; model.enforceConstraints(); model.invalidate() }), options: allowed)
+                }
+            }
+            if let notes = k?.notes, !notes.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(notes, id: \.self) { Label($0, systemImage: "link.badge.plus").font(.caption).foregroundStyle(.secondary) }
+                }.padding(.top, 4)
             }
         }
+    }
+    func lockedField(_ label: String, reason: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "lock.fill").font(.footnote).foregroundStyle(.secondary).padding(.top, 2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text(reason).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(Brand.field.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
     }
     func fieldName(_ key: String) -> String {
         let map = ["event": "Neurological event", "phase": "Clinical phase", "mechanism": "Stroke mechanism", "brain": "Brain and vascular imaging reviewed?", "rhythm": "Rhythm assessment", "cardiac": "Cardiovascular findings / question", "impact": "Would cardiac imaging change management?", "shunt": "Actionable shunt question?", "pfoimpact": "Would PFO detection change management?", "prior": "Prior imaging relevance", "bubblePrior": "Prior bubble study", "tee": "Actionable unresolved TEE target?", "operation": "Planned surgery", "timing": "Surgical timing", "risk": "Procedure risk", "independent": "Independent echo indication?", "capacity": "Functional capacity", "overall": "Overall cardiovascular risk", "ischemia": "Would ischemia testing change management?", "stresssafe": "Stress test suitability"]

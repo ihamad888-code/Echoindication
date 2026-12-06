@@ -90,6 +90,7 @@ enum ClinicalPDF {
             ensure(h+34);pale.setFill();UIBezierPath(roundedRect:CGRect(x:margin,y:y,width:width,height:h+25),cornerRadius:9).fill()
             statusColor.setFill();UIBezierPath(roundedRect:CGRect(x:margin,y:y,width:5,height:h+25),cornerRadius:2.5).fill()
             draw(heading,a,margin+14,y+11,width-28,h);y+=h+35
+            if let trigger=d.trigger{paragraph(trigger,font:.systemFont(ofSize:11,weight:.semibold),color:statusColor)}
             paragraph("Clinical classification: "+d.summary.classification,font:.systemFont(ofSize:12,weight:.semibold),color:statusColor)
             paragraph("Classification rationale: "+d.summary.classificationReason)
             paragraph("Scope: "+d.summary.scope,font:.systemFont(ofSize:9.5),color:muted)
@@ -148,7 +149,7 @@ enum ClinicalPDF {
             paragraph("This is an unsigned research draft. Device time and report identifiers are not certified. No legal approval, authenticated signature or tamper-proof record is implied.",font:.systemFont(ofSize:9.5),color:muted)
         }
         let url=FileManager.default.temporaryDirectory.appendingPathComponent("EchoIndication-\(report.id).pdf")
-        try data.write(to:url,options:[.atomic,.completeFileProtection])
+        try data.write(to:url,options:[.atomic])
         return url
     }
 }
