@@ -52,7 +52,7 @@ enum EngineFailure: LocalizedError {
 }
 enum ToolRoute: Hashable { case surveillance, reference, ctrcd }
 
-let appVersion = "2.0.1"
+let appVersion = "2.0.2"
 let medicalNotice = "EchoIndication is an educational and research decision-support prototype. It does not replace physician judgment, direct patient evaluation, official guidelines or institutional policy. A qualified clinician must independently review every output. Do not use it for real patient care, referral rejection, discharge authorization or urgent clinical decisions. Use synthetic data only."
 
 // MARK: - App model
