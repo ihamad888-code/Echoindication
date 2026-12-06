@@ -386,7 +386,7 @@ function nativeTerms(text){return JSON.stringify(matchingTerms9(text));}
    - Echo severity reference cards (ASE/EACVI, ACC/AHA, ESC/ERS).
    - Cancer-therapy related cardiac dysfunction classifier (ESC 2022).
 =============================================================================== */
-const APP_VERSION_2='2.0.1', RULESET_VERSION_2='2.0.1';
+const APP_VERSION_2='2.0.2', RULESET_VERSION_2='2.0.2';
 Object.assign(refs,{
  acs2025:{title:'ACC / AHA / ACEP / NAEMSP / SCAI · Acute coronary syndromes',year:'2025 · guideline',url:'https://doi.org/10.1161/CIR.0000000000001309',note:'LV function assessment and mechanical complications after acute MI.'},
  vhd2020:{title:'ACC / AHA · Valvular heart disease',year:'2020 · guideline',url:'https://doi.org/10.1161/CIR.0000000000000923',note:'Stages of valve disease and surveillance imaging intervals.'},
@@ -580,5 +580,40 @@ nativeAssess=function(json,meta){
  if(d.stroke){const whys=[...new Set(Object.values(d.stroke).map(b=>b.why))];if(whys.length===1)r.rationale=whys[0];}
  d.confirmed=(d.confirmed||[]).map(x=>{const m=/^([A-Za-z]+): (.*)$/.exec(x);return m&&strokeFieldNames2[m[1]]?strokeFieldNames2[m[1]]+': '+m[2]:x;});
  if(d.trigger)o.report.override_trigger=d.trigger;
+ return JSON.stringify(o);
+};
+
+/* ---------- 2.0.2 Surgical urgency is not patient instability ---------- */
+// "Immediate clinical review" is reserved for an unstable patient or an acute cardiac finding.
+// Emergency / urgent noncardiac surgery in a stable patient: routine TTE is not indicated and
+// surgery must not be delayed; focused imaging only if it changes immediate care.
+const nativeAssess202=nativeAssess;
+nativeAssess=function(json,meta){
+ const c=JSON.parse(json),p=c.periop||{};
+ const o=JSON.parse(nativeAssess202(json,meta));
+ const urgentSurgery=['preop','preop_sym'].includes(c.scenario)&&p.timing==='emergency'&&p.operation!=='cardiac'&&c.stability!=='unstable'&&p.cardiac!=='acute';
+ if(!urgentSurgery)return JSON.stringify(o);
+ const r=o.result,d=r.details;
+ const knownConcern=['lv','valve','knownValve'].includes(p.cardiac);
+ const policy='Research recommendation only. No automatic discharge, referral cancellation or booking.';
+ if(knownConcern){
+  r.status='Focused imaging only if it changes immediate care';r.kind='warn';
+  r.modality='No routine preoperative TTE — focused echo if team-directed';
+  r.adjunct='Point-of-care or focused TTE for the specific concern, without delaying surgery';
+  d.summary={...d.summary,headline:'DO NOT DELAY SURGERY — FOCUSED ECHO ONLY IF DIRECTED',indication:r.status,classification:'Team-directed focused imaging',classificationReason:'Emergency / urgent noncardiac surgery with a known or new cardiac concern. Surgery should not wait for a formal study; the anaesthesia / surgical / cardiac team may request focused imaging if it changes immediate perioperative management.'};
+ }else{
+  r.status='Routine TTE not indicated';r.kind='neutral';
+  r.modality='No routine preoperative TTE';
+  r.adjunct='Targeted imaging only if the team identifies an immediate management question';
+  d.summary={...d.summary,headline:'ROUTINE TTE NOT INDICATED',indication:r.status,classification:'Routine TTE not indicated',classificationReason:'Emergency / urgent noncardiac surgery in a stable patient without an acute cardiac concern. Routine echocardiography is not required and must not delay surgery.'};
+ }
+ r.priority='TTE: not applicable · Surgery: emergency / urgent';
+ d.priorityReason='Surgical urgency determines timing. No echo appointment is proposed for this request.';
+ d.venue={status:knownConcern?'Team-directed — inpatient focused imaging if needed':'Echo not routinely required (inpatient or outpatient)',why:'The urgency belongs to the surgery, not to an echo indication. Do not delay urgent surgery solely for routine echocardiography.',missing:[],policy,action:knownConcern?'Proceed on the surgical pathway; request focused echo only if it changes immediate perioperative care.':'Proceed on the surgical pathway; no routine echo request.'};
+ d.summary.site=d.venue.status;d.summary.action=d.venue.action;d.summary.why=d.venue.why;
+ d.adaptive={...d.adaptive,completeness:knownConcern?'Team decision — do not delay surgery':'Complete for this narrow question'};
+ delete d.trigger;
+ const a=o.report.assessment;Object.assign(a,{status:r.status,priority:r.priority,modality:r.modality,adjunct:r.adjunct,priority_reason:d.priorityReason,documentation_status:d.adaptive.completeness,site_of_care:d.venue,action_summary:d.summary});
+ o.report.recommended_review_action=d.venue.action;delete o.report.override_trigger;
  return JSON.stringify(o);
 };

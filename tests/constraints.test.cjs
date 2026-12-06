@@ -21,3 +21,14 @@ ok(o.result.kind==='danger','still emergency');ok(/Suspected/.test(o.result.deta
 o=JSON.parse(run.assess(JSON.stringify({...base,scenario:'pfo',stroke:{event:'ischemic',phase:'workup',mechanism:'embolic',brain:'yes',rhythm:'noaf',cardiac:'general',impact:'yes',shunt:'yes',pfoimpact:'yes',prior:'none',bubblePrior:'none',tee:'no'}}),meta));
 ok(o.result.status==='Indicated','valid case indicated');ok(!o.result.details.trigger,'no trigger when not emergency');ok(o.result.details.confirmed.some(x=>x.startsWith('Neurological event:')),'readable finding labels');
 console.log(n+' constraint and explainability assertions passed; no clinical validation implied.');
+// 2.0.2 surgical urgency vs patient instability
+{const b={age:60,setting:'Inpatient',stability:'stable',prior:'unknown',facts:[],stroke:{},venue:{},ecg:''};
+let x=JSON.parse(run.assess(JSON.stringify({...b,scenario:'preop',periop:{operation:'hip',timing:'emergency',cardiac:'stable'}}),meta));
+assert.equal(x.result.details.summary.headline,'ROUTINE TTE NOT INDICATED');assert.notEqual(x.result.kind,'danger');assert.ok(/Surgery: emergency/.test(x.result.priority));assert.equal(x.report.assessment.status,'Routine TTE not indicated');
+x=JSON.parse(run.assess(JSON.stringify({...b,scenario:'preop_sym',periop:{operation:'hip',timing:'emergency',cardiac:'lv'}}),meta));
+assert.equal(x.result.details.summary.classification,'Team-directed focused imaging');
+x=JSON.parse(run.assess(JSON.stringify({...b,scenario:'preop',periop:{operation:'hip',timing:'emergency',cardiac:'acute'}}),meta));
+assert.equal(x.result.details.summary.classification,'Immediate clinical review','acute cardiac concern stays immediate');
+x=JSON.parse(run.assess(JSON.stringify({...b,stability:'unstable',scenario:'preop',periop:{operation:'hip',timing:'emergency'}}),meta));
+assert.equal(x.result.details.summary.classification,'Immediate clinical review','instability stays immediate');
+console.log('4 surgical-urgency assertions passed.');}
