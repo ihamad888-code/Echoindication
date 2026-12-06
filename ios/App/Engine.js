@@ -77,7 +77,7 @@ function perioperativeDecision(c,p){
  else if(p.cardiac==='valve'){status='Indicated';kind='ok';modality='TTE';adjunct='Valve severity and ventricular response';why='Suspected moderate or severe valve disease requires characterization when relevant to elective or time-sensitive noncardiac surgery. The team determines timing and management.';}
  else if(p.independent==='yes'){status='Indicated';kind='ok';modality='TTE';adjunct='Targeted assessment of confirmed independent indication';why='A verified independent structural indication or due surveillance supports imaging independently of routine surgical clearance.';}
  else if(p.cardiac==='knownValve'){if(!p.prior)missing.push('Date, adequacy and current applicability of prior echo');if(!p.risk)missing.push('Confirmed procedure risk');if(!p.independent)missing.push('Whether independent surveillance is due');if(missing.length){why='Known moderate/severe valve disease requires review of severity, symptoms, prior imaging and procedure risk before a repeat decision.';}else if(p.prior==='none'||p.prior==='old'){status='Imaging pathway may be appropriate';kind='warn';modality='TTE review';adjunct='Valve team assessment';why='Prior imaging may not adequately characterize known significant valve disease for the planned procedure. The need for repeat imaging depends on lesion type, severity, symptoms and clinical relevance.';}else{status='Imaging pathway may be appropriate';kind='warn';modality='Review existing TTE before repeating';adjunct='Valve / perioperative team assessment';why='An adequate recent applicable study can reduce the need for repeat imaging. Known significant valve disease still requires lesion-specific perioperative assessment.';}}
- else if(p.cardiac==='stable'){if(!p.independent)missing.push('Whether there is a separate structural indication or due surveillance');if(missing.length)why='Stable status alone is insufficient to exclude another imaging indication.';else{status='Not routinely indicated';kind='neutral';modality='No routine resting TTE proposed';adjunct='Clinical risk assessment';why='In an asymptomatic, clinically stable adult with no independent echo indication, routine preoperative resting LV function assessment does not add established benefit, even for higher-risk surgery.';}}
+ else if(p.cardiac==='stable'){if(!p.independent&&c.scenario!=='preop')missing.push('Whether there is a separate structural indication or due surveillance');if(missing.length)why='Stable status alone is insufficient to exclude another imaging indication.';else{status='Not routinely indicated';kind='neutral';modality='No routine resting TTE proposed';adjunct='Clinical risk assessment';why='In an asymptomatic, clinically stable adult with no independent echo indication, routine preoperative resting LV function assessment does not add established benefit, even for higher-risk surgery.'+(p.independent?'':' No separate structural indication or due surveillance was recorded; if one exists, assess it as its own referral rather than as surgical clearance.');}}
  if(status==='Insufficient information'&&!why){why='The available findings do not establish a supported pathway.';missing.push('Specific clinical question');}
  priority=status==='Indicated'||kind==='warn'&&status!=='Insufficient information'?'Perioperative team directed':kind==='neutral'?'No routine TTE appointment proposed':'Not assigned';
  priorityReason=kind==='neutral'?'No independent indication for routine resting TTE is verified.':status==='Insufficient information'?'Resolve the specific missing information before assigning priority.':'Clinical severity, procedure urgency and the potential effect of imaging determine timing; no automatic deadline is assigned.';
@@ -333,7 +333,8 @@ function nativeSummary11(r,c){
  if(v.status.includes('conflict'))headline='REVIEW REQUIRED — conflicting priorities';
  else if(v.status==='Immediate / acute team review')headline='IMMEDIATE CLINICAL REVIEW';
  else if(v.status.startsWith('Consider '))headline=v.status.toUpperCase();
- else if(v.status==='Separate ischemia pathway review')headline='RESTING TTE NOT ROUTINE — REVIEW STRESS PATHWAY';
+ else if(v.status==='Separate ischemia pathway review')headline='RESTING TTE NOT INDICATED';
+ if(headline==='NOT ROUTINELY INDICATED'&&c&&['preop','preop_sym'].includes(c.scenario))headline='RESTING TTE NOT INDICATED';
  return {headline,indication:r.status,site:v.status,action:v.action,why:v.why};
 }
 
@@ -386,7 +387,7 @@ function nativeTerms(text){return JSON.stringify(matchingTerms9(text));}
    - Echo severity reference cards (ASE/EACVI, ACC/AHA, ESC/ERS).
    - Cancer-therapy related cardiac dysfunction classifier (ESC 2022).
 =============================================================================== */
-const APP_VERSION_2='2.0.2', RULESET_VERSION_2='2.0.2';
+const APP_VERSION_2='2.0.3', RULESET_VERSION_2='2.0.3';
 Object.assign(refs,{
  acs2025:{title:'ACC / AHA / ACEP / NAEMSP / SCAI · Acute coronary syndromes',year:'2025 · guideline',url:'https://doi.org/10.1161/CIR.0000000000001309',note:'LV function assessment and mechanical complications after acute MI.'},
  vhd2020:{title:'ACC / AHA · Valvular heart disease',year:'2020 · guideline',url:'https://doi.org/10.1161/CIR.0000000000000923',note:'Stages of valve disease and surveillance imaging intervals.'},
