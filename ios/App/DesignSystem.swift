@@ -3,13 +3,23 @@ import UIKit
 
 // MARK: - Brand palette (matches the 2.0 app icon)
 enum Brand {
+    // Adaptive colours: deep brand blue in light mode, bright readable blue on dark backgrounds.
+    private static func adaptive(_ light: UIColor, _ dark: UIColor) -> Color {
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
+    private static func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> UIColor { UIColor(red: r / 255, green: g / 255, blue: b / 255, alpha: 1) }
+    // Fixed brand colours (gradients, icon tiles, hero backgrounds).
     static let ink = Color(red: 0.043, green: 0.165, blue: 0.333)      // #0B2A55
-    static let ocean = Color(red: 0.039, green: 0.298, blue: 0.549)    // #0A4C8C
-    static let sky = Color(red: 0.055, green: 0.498, blue: 0.722)      // #0E7FB8
-    static let mint = Color(red: 0.059, green: 0.702, blue: 0.549)     // #0FB38C
-    static let amber = Color(red: 0.937, green: 0.596, blue: 0.122)
-    static let coral = Color(red: 0.882, green: 0.278, blue: 0.267)
-    static let gradient = LinearGradient(colors: [ink, ocean, sky], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let deep = Color(red: 0.039, green: 0.298, blue: 0.549)     // #0A4C8C
+    static let skyFixed = Color(red: 0.055, green: 0.498, blue: 0.722) // #0E7FB8
+    // Text / icon colours that stay legible in both themes.
+    static let ocean = adaptive(rgb(10, 76, 140), rgb(100, 182, 255))   // titles, icons, values
+    static let sky = adaptive(rgb(14, 127, 184), rgb(110, 205, 255))
+    static let tint = adaptive(rgb(10, 76, 140), rgb(10, 132, 255))     // buttons, links, toggles
+    static let mint = adaptive(rgb(15, 179, 140), rgb(48, 219, 170))
+    static let amber = adaptive(rgb(222, 140, 20), rgb(255, 184, 64))
+    static let coral = adaptive(rgb(214, 64, 60), rgb(255, 105, 97))
+    static let gradient = LinearGradient(colors: [ink, deep, skyFixed], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let card = Color(uiColor: .secondarySystemGroupedBackground)
     static let field = Color(uiColor: .tertiarySystemGroupedBackground)
     static let canvas = Color(uiColor: .systemGroupedBackground)

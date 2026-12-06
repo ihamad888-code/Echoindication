@@ -277,7 +277,7 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
                 else if requireBiometric && locked { LockView { locked = false } }
                 else { RootView(model: model) }
             }
-            .tint(Brand.ocean)
+            .tint(Brand.tint)
             .environment(\.layoutDirection, language == "ar" ? .rightToLeft : .leftToRight)
             .id(language)
             .onChange(of: language) { _, _ in model.reloadCatalog() }
