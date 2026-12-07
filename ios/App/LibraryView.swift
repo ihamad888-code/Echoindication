@@ -5,12 +5,12 @@ struct LibraryView: View {
     @State private var section = "Glossary"
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Library", selection: $section) { Text("Glossary").tag("Glossary"); Text("Evidence").tag("Evidence") }
+            Picker(L("Library"), selection: $section) { Text(L("Glossary")).tag("Glossary"); Text(L("Evidence")).tag("Evidence") }
                 .pickerStyle(.segmented).padding(.horizontal, 18).padding(.vertical, 10)
             if section == "Glossary" { GlossaryList(model: model) } else { EvidenceList(model: model) }
         }
         .background(Brand.canvas)
-        .navigationTitle("Library")
+        .navigationTitle(L("Library"))
     }
 }
 
@@ -37,13 +37,13 @@ struct GlossaryList: View {
                         }
                     }
                 }
-                Toggle("Favorites only", isOn: $onlyFavorites)
-            } footer: { Text("\(terms.count) terms") }
+                Toggle(L("Favorites only"), isOn: $onlyFavorites)
+            } footer: { Text(L("\(terms.count) terms")) }
             ForEach(terms) { t in
                 DisclosureGroup {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(t.definition).font(.subheadline)
-                        Text("Clinical relevance").font(.caption.bold()).foregroundStyle(Brand.ocean)
+                        Text(L("Clinical relevance")).font(.caption.bold()).foregroundStyle(Brand.ocean)
                         Text(t.relevance).font(.subheadline)
                         if let r = model.catalog?.references[t.ref], let url = URL(string: r.url) { Link(r.title, destination: url).font(.caption) }
                     }.padding(.vertical, 4)
@@ -56,9 +56,9 @@ struct GlossaryList: View {
                     }
                 }
             }
-            if terms.isEmpty { ContentUnavailableView("No matching terms", systemImage: "magnifyingglass") }
+            if terms.isEmpty { ContentUnavailableView(L("No matching terms"), systemImage: "magnifyingglass") }
         }
-        .searchable(text: $search, prompt: "Search terms or abbreviations")
+        .searchable(text: $search, prompt: L("Search terms or abbreviations"))
     }
     func toggle(_ t: Term) {
         if model.favorites.contains(t.id) { model.favorites.remove(t.id) } else { model.favorites.insert(t.id) }
@@ -90,9 +90,9 @@ struct EvidenceList: View {
                     }
                 }
             } footer: {
-                Text("Selected sources, not a comprehensive or continuously updated guideline corpus. Verify current guidance and local protocols.")
+                Text(L("Selected sources, not a comprehensive or continuously updated guideline corpus. Verify current guidance and local protocols."))
             }
         }
-        .searchable(text: $search, prompt: "Search guidelines")
+        .searchable(text: $search, prompt: L("Search guidelines"))
     }
 }

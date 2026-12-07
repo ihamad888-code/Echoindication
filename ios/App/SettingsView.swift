@@ -26,21 +26,21 @@ struct ReportsView: View {
     var body: some View {
         List {
             if model.reports.isEmpty {
-                ContentUnavailableView("No assessments yet", systemImage: "doc.text", description: Text(keepReports ? "Completed assessments are kept on this device." : "Completed assessments appear here until the app closes."))
+                ContentUnavailableView(L("No assessments yet"), systemImage: "doc.text", description: Text(keepReports ? "Completed assessments are kept on this device." : "Completed assessments appear here until the app closes."))
             }
             Section {
                 ForEach(filtered) { r in
                     NavigationLink {
-                        ScrollView { ResultView(model: model, report: r).padding(18) }.background(Brand.canvas).navigationTitle("Research report").navigationBarTitleDisplayMode(.inline)
+                        ScrollView { ResultView(model: model, report: r).padding(18) }.background(Brand.canvas).navigationTitle(L("Research report")).navigationBarTitleDisplayMode(.inline)
                     } label: { ReportRow(report: r) }
-                    .swipeActions { Button(role: .destructive) { model.delete(r) } label: { Label("Delete", systemImage: "trash") } }
+                    .swipeActions { Button(role: .destructive) { model.delete(r) } label: { Label(L("Delete"), systemImage: "trash") } }
                 }
             } header: {
                 if !model.reports.isEmpty { Text(keepReports ? "Saved on this device — synthetic only" : "This session — synthetic only") }
             }
         }
-        .searchable(text: $search, prompt: "Search reports")
-        .navigationTitle("Reports")
+        .searchable(text: $search, prompt: L("Search reports"))
+        .navigationTitle(L("Reports"))
     }
 }
 
@@ -52,6 +52,7 @@ struct SettingsView: View {
     @AppStorage("compactReport") private var compact = false
     @AppStorage("scanEnabled") private var scanEnabled = true
     @AppStorage("haptics") private var haptics = true
+    @AppStorage("language") private var language = "en"
     @AppStorage("defaultSetting") private var defaultSetting = ""
     @AppStorage("keepReports") private var keepReports = false
     @AppStorage("requireBiometric") private var requireBiometric = false
@@ -65,53 +66,54 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
-                TextField("Name (e.g. Dr. A. Clinician)", text: $clinicianName)
-                TextField("Role / title", text: $clinicianRole)
-                TextField("Professional ID (optional)", text: $clinicianID)
-                TextField("Institution / department", text: $institution)
-            } header: { Text("Clinician profile") } footer: { Text("Shown on the home screen and pre-filled in the reviewer block of research PDFs. Stored only on this device.") }
+                TextField(L("Name (e.g. Dr. A. Clinician)"), text: $clinicianName)
+                TextField(L("Role / title"), text: $clinicianRole)
+                TextField(L("Professional ID (optional)"), text: $clinicianID)
+                TextField(L("Institution / department"), text: $institution)
+            } header: { Text(L("Clinician profile")) } footer: { Text(L("Shown on the home screen and pre-filled in the reviewer block of research PDFs. Stored only on this device.")) }
 
-            Section("Assessment defaults") {
-                Picker("Default care setting", selection: $defaultSetting) {
-                    Text("None").tag(""); Text("Inpatient").tag("Inpatient"); Text("Outpatient").tag("Outpatient"); Text("Emergency department").tag("Emergency department"); Text("ICU / CCU").tag("ICU / CCU")
+            Section(L("Assessment defaults")) {
+                Picker(L("Default care setting"), selection: $defaultSetting) {
+                    Text(L("None")).tag(""); Text(L("Inpatient")).tag("Inpatient"); Text(L("Outpatient")).tag("Outpatient"); Text(L("Emergency department")).tag("Emergency department"); Text(L("ICU / CCU")).tag("ICU / CCU")
                 }
-                Toggle("Concise result screen", isOn: $compact)
-                Toggle("Camera and photo capture", isOn: $scanEnabled)
+                Toggle(L("Concise result screen"), isOn: $compact)
+                Toggle(L("Camera and photo capture"), isOn: $scanEnabled)
             }
 
-            Section("Appearance & feedback") {
-                Picker("Theme", selection: $appearance) { ForEach(["System", "Light", "Dark"], id: \.self) { Text($0).tag($0) } }
-                Toggle("Larger text", isOn: $largeText)
-                Toggle("Haptic feedback", isOn: $haptics)
+            Section(L("Appearance & feedback")) {
+                Picker(L("Theme"), selection: $appearance) { ForEach(["System", "Light", "Dark"], id: \.self) { Text(L($0)).tag($0) } }
+                Picker(L("Language"), selection: $language) { Text("English").tag("en"); Text("العربية").tag("ar") }
+                Toggle(L("Larger text"), isOn: $largeText)
+                Toggle(L("Haptic feedback"), isOn: $haptics)
             }
 
             Section {
-                Toggle("Require Face ID / passcode", isOn: Binding(get: { requireBiometric }, set: { setLock($0) }))
-                Toggle("Keep reports on this device", isOn: $keepReports).onChange(of: keepReports) { _, _ in model.storagePreferenceChanged() }
+                Toggle(L("Require Face ID / passcode"), isOn: Binding(get: { requireBiometric }, set: { setLock($0) }))
+                Toggle(L("Keep reports on this device"), isOn: $keepReports).onChange(of: keepReports) { _, _ in model.storagePreferenceChanged() }
                 if !lockMessage.isEmpty { Text(lockMessage).font(.footnote).foregroundStyle(.red) }
-            } header: { Text("Privacy & security") } footer: {
-                Text("Saved reports are encrypted with iOS Data Protection (complete). Turning storage off deletes the saved file. Use synthetic cases only.")
+            } header: { Text(L("Privacy & security")) } footer: {
+                Text(L("Saved reports are encrypted with iOS Data Protection (complete). Turning storage off deletes the saved file. Use synthetic cases only."))
             }
 
-            Section("Legal & safety") {
-                NavigationLink("Medical disclaimer") { ScrollView { Text(medicalNotice).padding() }.navigationTitle("Medical notice") }
-                NavigationLink("Data handling") { ScrollView { Text(dataHandling).padding() }.navigationTitle("Data handling") }
-                NavigationLink("Regulatory status") { ScrollView { Text(regulatory).padding() }.navigationTitle("Regulatory status") }
-                Button("Clear reports and current case", role: .destructive) { clear = true }
+            Section(L("Legal & safety")) {
+                NavigationLink(L("Medical disclaimer")) { ScrollView { Text(L(medicalNotice)).padding() }.navigationTitle(L("Medical notice")) }
+                NavigationLink(L("Data handling")) { ScrollView { Text(L(dataHandling)).padding() }.navigationTitle(L("Data handling")) }
+                NavigationLink(L("Regulatory status")) { ScrollView { Text(L(regulatory)).padding() }.navigationTitle(L("Regulatory status")) }
+                Button(L("Clear reports and current case"), role: .destructive) { clear = true }
             }
 
-            Section("About") {
-                LabeledContent("App version", value: appVersion)
-                LabeledContent("Clinical ruleset", value: model.catalog?.ruleset ?? "—")
-                LabeledContent("Pathways", value: "\(model.catalog?.pathways.count ?? 0)")
-                LabeledContent("Validation", value: "Research only")
-                Link("Project & support", destination: URL(string: "https://github.com/ihamad888-code/Echoindication")!)
+            Section(L("About")) {
+                LabeledContent(L("App version"), value: appVersion)
+                LabeledContent(L("Clinical ruleset"), value: model.catalog?.ruleset ?? "—")
+                LabeledContent(L("Pathways"), value: "\(model.catalog?.pathways.count ?? 0)")
+                LabeledContent(L("Validation"), value: "Research only")
+                Link(L("Project & support"), destination: URL(string: "https://github.com/ihamad888-code/Echoindication")!)
             }
         }
-        .navigationTitle("Settings")
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        .confirmationDialog("Clear all reports and the current case?", isPresented: $clear, titleVisibility: .visible) {
-            Button("Clear", role: .destructive) { model.reports = []; model.start(); model.tab = 0 }
+        .navigationTitle(L("Settings"))
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { dismiss() } } }
+        .confirmationDialog(L("Clear all reports and the current case?"), isPresented: $clear, titleVisibility: .visible) {
+            Button(L("Clear"), role: .destructive) { model.reports = []; model.start(); model.tab = 0 }
         }
     }
 
