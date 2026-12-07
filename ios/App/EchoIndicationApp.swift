@@ -18,7 +18,8 @@ struct Catalog: Codable {
     let forms: [String: SmartForm]?
 }
 struct SmartForm: Codable { let title: String; let order: [String]; let names: [String: String]; let labels: [String: [String: String]]; let help: [String: String]? }
-struct ExplainItem: Codable, Hashable { let item: String; let why: String }
+struct ExplainItem: Codable, Hashable { let item: String; let why: String; let field: String? }
+struct FixItem: Codable, Hashable { let label: String; let why: String; let form: String; let field: String; let type: String; let options: [String: String]?; let optional: Bool? }
 struct Branch: Codable { let status: String; let why: String; let missing: [String]; let statusLabel: String? }
 struct Venue: Codable { let status: String; let why: String; let missing: [String]; let policy: String; let action: String }
 struct ActionSummary: Codable { let headline: String; let indication: String; let site: String; let action: String; let why: String; let classification: String; let classificationReason: String; let scope: String; let formalAUC: String }
@@ -29,6 +30,7 @@ struct Details: Codable {
     let adaptive: Adaptive; let venue: Venue; let summary: ActionSummary; let stroke: [String:Branch]?; let perioperative: Stress?
     let trigger: String?
     let explain: [ExplainItem]?; let explainTitle: String?; let upgrade: [String]?; let upgradeTitle: String?
+    let fix: [FixItem]?; let fixTitle: String?
 }
 struct FormConstraints: Codable { let disabled: [String:[String]]; let inactive: [String:String]; let notes: [String] }
 struct Decision: Codable {
@@ -58,7 +60,7 @@ enum EngineFailure: LocalizedError {
 }
 enum ToolRoute: Hashable { case surveillance, reference, ctrcd }
 
-let appVersion = "2.2.0"
+let appVersion = "2.3.0"
 let medicalNotice = "EchoIndication is an educational and research decision-support prototype. It does not replace physician judgment, direct patient evaluation, official guidelines or institutional policy. A qualified clinician must independently review every output. Do not use it for real patient care, referral rejection, discharge authorization or urgent clinical decisions. Use synthetic data only."
 
 // MARK: - App model
@@ -205,6 +207,56 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
             if smartForm != nil, let k = constraints(input.scenario, input.form) { let c = cleaned(input.form, k); if c != input.form { input.form = c; changed = true } }
             if !changed { break }
         }
+    }
+
+    // Answer missing questions in place (result and review screens).
+    func fixValue(_ f: FixItem) -> String {
+        switch f.form {
+        case "context":
+            switch f.field {
+            case "age": return age
+            case "setting": return input.setting
+            case "stability": return input.stability == "unknown" ? "" : input.stability
+            case "prior": return input.prior == "unknown" ? "" : input.prior
+            default: return ""
+            }
+        case "stroke": return input.stroke[f.field] ?? ""
+        case "periop": return input.periop[f.field] ?? ""
+        case "facts": return input.facts.contains(f.field) ? "yes" : ""
+        default: return input.form[f.field] ?? ""
+        }
+    }
+    func setFix(_ f: FixItem, _ value: String) {
+        switch f.form {
+        case "context":
+            switch f.field {
+            case "age": age = value
+            case "setting": input.setting = value; input.venue = [:]
+            case "stability": input.stability = value.isEmpty ? "unknown" : value
+            case "prior": input.prior = value.isEmpty ? "unknown" : value
+            default: break
+            }
+        case "stroke": input.stroke[f.field] = value.isEmpty ? nil : value
+        case "periop": input.periop[f.field] = value.isEmpty ? nil : value
+        case "facts":
+            if value == "yes" { if !input.facts.contains(f.field) { input.facts.append(f.field) } } else { input.facts.removeAll { $0 == f.field } }
+        default: input.form[f.field] = value.isEmpty ? nil : value
+        }
+        enforceConstraints()
+    }
+    func previewDecision() -> Decision? {
+        var c = input; c.age = Int(age) ?? 0; c.lang = Lang.current
+        guard let raw = try? JSONEncoder().encode(c),
+              let resp = try? call("nativeAssess", [String(decoding: raw, as: UTF8.self), json(["id": "preview", "time": ""])]),
+              let root = (try? JSONSerialization.jsonObject(with: Data(resp.utf8))) as? [String: Any],
+              let r = root["result"],
+              let data = try? JSONSerialization.data(withJSONObject: r) else { return nil }
+        return try? JSONDecoder().decode(Decision.self, from: data)
+    }
+    func updateResult() {
+        if let old = result { reports.removeAll { $0.id == old.id } }
+        approved = true
+        assess()
     }
 
     // Tools

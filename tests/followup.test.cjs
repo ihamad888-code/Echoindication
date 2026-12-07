@@ -37,3 +37,13 @@ x=A({scenario:'hf',facts:['hfnew','hfpath'],prior:'normal',priorWhen:'w1to4'});a
 x=A({scenario:'hf',venue:{impact:'yes'},lang:'ar'});assert.ok(/[؀-ۿ]/.test(x.rationale)&&/[؀-ۿ]/.test(x.details.venue.status)&&/[؀-ۿ]/.test(x.details.summary.headline),'Arabic result text');assert.equal(x.status,'Insufficient information','status key kept for app logic');
 x=A({scenario:'pfo',stroke:{event:'ischemic',phase:'workup'},lang:'ar'});assert.ok(Object.values(x.details.stroke).every(b=>b.statusLabel&&b.status),'branch labels localized');
 console.log('6 defect / Arabic assertions passed.');}
+// 2.3 answer-in-place
+{const A=c=>JSON.parse(run.a(JSON.stringify({age:58,setting:'Inpatient',stability:'stable',prior:'unknown',facts:[],stroke:{},periop:{},venue:{},ecg:'',...c}),meta)).result;
+let x=A({scenario:'followup',form:{reason:'planned'},stability:'unknown'});
+assert.deepEqual(x.details.fix.filter(f=>!f.optional).map(f=>f.field),['stability','finding','interval'],'all decision-critical questions at once');
+assert.ok(x.details.fix.every(f=>f.type==='number'||f.type==='fact'||f.type==='pathway'||(f.options&&Object.keys(f.options).length)),'every choice has options');
+x=A({scenario:'hf'});assert.deepEqual(x.details.fix.map(f=>f.type),['fact','fact'],'facts answerable in place');
+x=A({scenario:'pfo',stroke:{event:'suspected'}});assert.equal(x.details.fix.length,0,'no questions during emergency override');
+x=A({scenario:'pfo',stroke:{event:'ischemic'}});assert.ok(x.details.fix.some(f=>f.field==='phase'&&!f.optional)&&x.details.fix.some(f=>f.optional),'stroke: required plus remaining');
+x=A({scenario:'followup',form:{reason:'planned'},stability:'unknown',lang:'ar'});assert.ok(/أجب على/.test(x.details.fixTitle)&&x.details.fix[0].form==='context','Arabic title, structural keys kept');
+console.log('6 answer-in-place assertions passed.');}

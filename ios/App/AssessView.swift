@@ -223,6 +223,9 @@ struct AssessView: View {
                 Text(L("Indication, modality, timing and scope are independent. Missing information is reported, never assumed negative.")).font(.subheadline)
                 Toggle(L("I have verified the selected information and this is a synthetic case."), isOn: $model.approved)
             }
+            if let preview = model.previewDecision(), let fix = preview.details.fix, !fix.isEmpty, preview.status == "Insufficient information" {
+                FixPanel(model: model, items: fix, title: L("Before generating — answer the missing questions"))
+            }
             Text(L(medicalNotice)).font(.caption).foregroundStyle(.secondary)
         }
     }

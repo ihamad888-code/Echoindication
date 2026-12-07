@@ -8,6 +8,12 @@ struct ResultView: View {
     @State private var pdfError = ""
     var r: Decision { report.result }
     var color: Color { kindColor(r.kind) }
+    var extraExplain: [ExplainItem] {
+        let all = r.details.explain ?? []
+        guard let fix = r.details.fix, !fix.isEmpty else { return all }
+        let labels = Set(fix.map(\.label))
+        return all.filter { !labels.contains($0.item) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
@@ -18,8 +24,12 @@ struct ResultView: View {
                     .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Brand.coral.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
+            if let fix = r.details.fix, !fix.isEmpty {
+                FixPanel(model: model, items: fix, title: r.details.fixTitle ?? L("Questions that could change this result"), editable: model.result?.id == report.id, onUpdate: { model.updateResult() })
+            }
             keyFacts
-            if let items = r.details.explain, !items.isEmpty {
+            if !extraExplain.isEmpty {
+                let items = extraExplain
                 Panel(title: r.details.explainTitle ?? L("Questions that could change this result"), icon: "questionmark.bubble", tint: Brand.amber) {
                     ForEach(items, id: \.self) { x in
                         VStack(alignment: .leading, spacing: 3) {
@@ -150,3 +160,67 @@ struct ResultView: View {
 }
 
 struct PDFItem: Identifiable { let id = UUID(); let url: URL }
+
+// Missing questions answered in place, then the assessment is re-run.
+struct FixPanel: View {
+    @ObservedObject var model: AppModel
+    let items: [FixItem]
+    let title: String
+    var editable = true
+    var onUpdate: (() -> Void)?
+    var required: [FixItem] { items.filter { $0.optional != true } }
+    var others: [FixItem] { items.filter { $0.optional == true } }
+    var body: some View {
+        Panel(title: title, icon: "questionmark.bubble", tint: Brand.amber) {
+            if editable {
+                ForEach(required, id: \.self) { row($0) }
+                if !others.isEmpty {
+                    DisclosureGroup(L("Other unanswered questions") + " (\(others.count))") {
+                        ForEach(others, id: \.self) { row($0) }
+                    }.font(.subheadline)
+                }
+                if let onUpdate {
+                    Button { onUpdate() } label: { Label(L("Update result"), systemImage: "arrow.clockwise").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4) }
+                        .buttonStyle(.borderedProminent)
+                }
+            } else {
+                ForEach(items, id: \.self) { f in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Label(f.label, systemImage: "circle.dashed").font(.subheadline.weight(.semibold))
+                        if !f.why.isEmpty { Text(f.why).font(.caption).foregroundStyle(.secondary).padding(.leading, 28) }
+                    }
+                }
+            }
+        }
+    }
+    func row(_ f: FixItem) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(f.label).font(.subheadline.weight(.semibold))
+            if !f.why.isEmpty { Text(f.why).font(.caption).foregroundStyle(.secondary) }
+            control(f)
+        }
+        .padding(.vertical, 4)
+    }
+    @ViewBuilder func control(_ f: FixItem) -> some View {
+        switch f.type {
+        case "number":
+            TextField(L("Adult age, 18–120"), text: Binding(get: { model.age }, set: { model.age = $0 }))
+                .keyboardType(.numberPad).padding(8).background(Brand.field, in: RoundedRectangle(cornerRadius: 10))
+        case "fact":
+            Toggle(L("Verified"), isOn: Binding(get: { model.fixValue(f) == "yes" }, set: { model.setFix(f, $0 ? "yes" : "") }))
+        case "pathway":
+            Button { model.step = 2 } label: { Label(L("Choose clinical pathway"), systemImage: "list.bullet") }.buttonStyle(.bordered)
+        default:
+            Picker(f.label, selection: Binding(get: { model.fixValue(f) }, set: { model.setFix(f, $0) })) {
+                Text(L("Not established")).tag("")
+                ForEach((f.options ?? [:]).keys.sorted { (f.options?[$0] ?? $0) < (f.options?[$1] ?? $1) }, id: \.self) { k in
+                    Text(f.options?[k] ?? k).tag(k)
+                }
+            }
+            .pickerStyle(.menu)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(8)
+            .background(Brand.field, in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+}
