@@ -88,6 +88,9 @@ struct AssessView: View {
             choice("Care setting", selection: $model.input.setting, options: ["": "Not established", "Inpatient": "Inpatient", "Outpatient": "Outpatient", "Emergency department": "Emergency department", "ICU / CCU": "ICU / CCU"])
             choice("Clinical stability", selection: $model.input.stability, options: ["unknown": "Unknown", "stable": "Confirmed stable", "unstable": "Unstable / acute red flags"])
             choice("Previous echo", selection: $model.input.prior, options: ["unknown": "Unknown", "none": "No previous study", "normal": "Normal / adequate", "abnormal": "Abnormal", "limited": "Limited"])
+            if ["normal", "abnormal", "limited"].contains(model.input.prior) {
+                choice("When was the previous echo?", selection: $model.input.priorWhen, options: ["": "Not established", "lt1w": "Less than 1 week", "w1to4": "1–4 weeks", "m1to3": "1–3 months", "m3to12": "3–12 months", "gt1y": "More than 1 year"])
+            }
             choice("Change in clinical status since the last echo?", selection: $model.input.change, options: ["": "Not established", "yes": "Yes — new symptoms, signs or haemodynamic change", "no": "No — clinician verified"])
             choice("ECG interpretation", selection: $model.input.ecg, options: ["": "Not documented", "normal": "Normal ECG reported", "af": "AF documented", "abnormal": "Abnormal ECG reported"])
             if model.input.stability == "unstable" {

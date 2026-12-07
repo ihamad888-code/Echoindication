@@ -15,6 +15,16 @@ func L(_ s: String) -> String {
 let medicalNoticeAR = "EchoIndication نموذج تعليمي وبحثي لدعم القرار. لا يحل محل قرار الطبيب أو الفحص المباشر للمريض أو الـ guidelines الرسمية أو سياسات المنشأة. يجب أن يراجع طبيب مؤهل كل نتيجة بشكل مستقل. لا تستخدمه لرعاية مرضى حقيقيين، أو رفض الطلبات، أو قرارات الخروج، أو القرارات الإسعافية. استخدم بيانات افتراضية فقط."
 
 let arabicStrings: [String: String] = [
+        "When was the previous echo?": "متى كان الإيكو السابق؟",
+        "Less than 1 week": "أقل من أسبوع",
+        "1–4 weeks": "١–٤ أسابيع",
+        "1–3 months": "١–٣ أشهر",
+        "3–12 months": "٣–١٢ شهر",
+        "More than 1 year": "أكثر من سنة",
+        "Indicated": "مستطب (Indicated)",
+        "Not routinely indicated": "غير مستطب روتينياً",
+        "Insufficient information": "معلومات غير كافية",
+        "Defer to emergency team": "يُحال لفريق الطوارئ",
         "Assessment result": "نتيجة التقييم",
         "Assessment": "التقييم",
         "AS · MR · AR · TR · LV · PH": "AS · MR · AR · TR · LV · PH",

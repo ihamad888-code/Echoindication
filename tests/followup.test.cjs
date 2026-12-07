@@ -29,3 +29,11 @@ r=g('hf',[]);ok(r.details.explain.length===2&&r.details.explain.every(x=>x.why.l
 r=g('repeat',['stable','surveillance']);eq(r.status,'Not routinely indicated');ok(r.details.upgrade.length===4,'generic upgrade list');
 eq(g('repeat',['stable','surveillance'],{change:'yes'}).status,'Imaging pathway may be appropriate','reported clinical change upgrades a low-yield repeat');
 console.log(n+' smart follow-up assertions passed; no clinical validation implied.');
+// 2.2 defects and Arabic
+{const A=c=>JSON.parse(run.a(JSON.stringify({age:58,setting:'Inpatient',stability:'stable',prior:'unknown',facts:[],stroke:{},periop:{},venue:{},ecg:'',...c}),meta)).result;
+let x=A({scenario:'hf',venue:{impact:'yes'}});assert.equal(x.details.venue.status,'Clarification required','no false priority conflict');assert.ok(!/conflict/i.test(x.details.summary.headline));
+x=A({scenario:'repeat',facts:['stable']});assert.equal(x.details.pathway,'Repeat / follow-up echo','legacy repeat routed');
+x=A({scenario:'hf',facts:['hfnew','hfpath'],prior:'normal',priorWhen:'w1to4'});assert.ok(x.details.explain.some(e=>/Recent previous echo/.test(e.item)),'recent prior flagged');
+x=A({scenario:'hf',venue:{impact:'yes'},lang:'ar'});assert.ok(/[؀-ۿ]/.test(x.rationale)&&/[؀-ۿ]/.test(x.details.venue.status)&&/[؀-ۿ]/.test(x.details.summary.headline),'Arabic result text');assert.equal(x.status,'Insufficient information','status key kept for app logic');
+x=A({scenario:'pfo',stroke:{event:'ischemic',phase:'workup'},lang:'ar'});assert.ok(Object.values(x.details.stroke).every(b=>b.statusLabel&&b.status),'branch labels localized');
+console.log('6 defect / Arabic assertions passed.');}

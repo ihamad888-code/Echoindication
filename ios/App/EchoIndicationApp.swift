@@ -19,7 +19,7 @@ struct Catalog: Codable {
 }
 struct SmartForm: Codable { let title: String; let order: [String]; let names: [String: String]; let labels: [String: [String: String]]; let help: [String: String]? }
 struct ExplainItem: Codable, Hashable { let item: String; let why: String }
-struct Branch: Codable { let status: String; let why: String; let missing: [String] }
+struct Branch: Codable { let status: String; let why: String; let missing: [String]; let statusLabel: String? }
 struct Venue: Codable { let status: String; let why: String; let missing: [String]; let policy: String; let action: String }
 struct ActionSummary: Codable { let headline: String; let indication: String; let site: String; let action: String; let why: String; let classification: String; let classificationReason: String; let scope: String; let formalAUC: String }
 struct Adaptive: Codable { let completeness: String; let critical: [String]; let additional: [String] }
@@ -33,6 +33,7 @@ struct Details: Codable {
 struct FormConstraints: Codable { let disabled: [String:[String]]; let inactive: [String:String]; let notes: [String] }
 struct Decision: Codable {
     let status: String; let kind: String; let priority: String; let modality: String; let adjunct: String; let rationale: String; let questions: [String]; let refs: [String]; let details: Details
+    let statusLabel: String?
 }
 struct Candidate: Codable, Identifiable { var id: String { field }; let field: String; let value: String; let quote: String
     enum CodingKeys: String, CodingKey { case field = "id", value, quote }
@@ -40,7 +41,7 @@ struct Candidate: Codable, Identifiable { var id: String { field }; let field: S
 struct Capture: Codable { let candidates: [Candidate]; let conflicts: [String] }
 struct CaseInput: Codable {
     var age = 0; var setting = ""; var stability = "unknown"; var prior = "unknown"; var scenario = ""; var facts: [String] = []; var stroke: [String:String] = [:]; var periop: [String:String] = [:]; var venue: [String:String] = [:]; var ecg = ""
-    var form: [String:String] = [:]; var change = ""; var lang = "en"
+    var form: [String:String] = [:]; var change = ""; var lang = "en"; var priorWhen = ""
 }
 struct SavedReport: Identifiable, Codable {
     let id: String; let date: Date; let title: String; let result: Decision; let json: String
@@ -57,7 +58,7 @@ enum EngineFailure: LocalizedError {
 }
 enum ToolRoute: Hashable { case surveillance, reference, ctrcd }
 
-let appVersion = "2.1.0"
+let appVersion = "2.2.0"
 let medicalNotice = "EchoIndication is an educational and research decision-support prototype. It does not replace physician judgment, direct patient evaluation, official guidelines or institutional policy. A qualified clinician must independently review every output. Do not use it for real patient care, referral rejection, discharge authorization or urgent clinical decisions. Use synthetic data only."
 
 // MARK: - App model
@@ -88,7 +89,7 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
         engine.evaluateScript(code)
         do {
             catalog = try decode(Catalog.self, call("nativeCatalog", [Lang.current]))
-            references = try decode([ReferenceCard].self, call("nativeReference", []))
+            references = try decode([ReferenceCard].self, call("nativeReference", [Lang.current]))
         } catch { problem = error.localizedDescription }
         reports = loadReports()
     }
@@ -107,6 +108,7 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
 
     func reloadCatalog() {
         if let raw = try? call("nativeCatalog", [Lang.current]), let c = try? decode(Catalog.self, raw) { catalog = c }
+        if let raw = try? call("nativeReference", [Lang.current]), let r = try? decode([ReferenceCard].self, raw) { references = r }
     }
     var smartForm: SmartForm? { catalog?.forms?[input.scenario] }
 
@@ -185,7 +187,7 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
 
     // Form consistency: conflicting options are removed, non-applicable fields are locked and cleared.
     func constraints(_ form: String, _ values: [String: String]) -> FormConstraints? {
-        let payload: [String: Any] = ["form": form, "values": values]
+        let payload: [String: Any] = ["form": form, "values": values, "lang": Lang.current]
         guard let raw = try? call("nativeConstraints", [json(payload)]) else { return nil }
         return try? decode(FormConstraints.self, raw)
     }
@@ -207,10 +209,12 @@ let medicalNotice = "EchoIndication is an educational and research decision-supp
 
     // Tools
     func surveillance(_ args: [String: Any]) -> SurveillanceResult? {
+        var args = args; args["lang"] = Lang.current
         guard let raw = try? call("nativeSurveillance", [json(args)]) else { return nil }
         return try? decode(SurveillanceResult.self, raw)
     }
     func ctrcd(_ args: [String: Any]) -> CTRCDResult? {
+        var args = args; args["lang"] = Lang.current
         guard let raw = try? call("nativeCTRCD", [json(args)]) else { return nil }
         return try? decode(CTRCDResult.self, raw)
     }

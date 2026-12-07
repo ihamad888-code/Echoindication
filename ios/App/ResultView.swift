@@ -116,7 +116,7 @@ struct ResultView: View {
             ForEach(["TTE", "Bubble study", "TEE"], id: \.self) { key in
                 if let b = branches[key] {
                     VStack(alignment: .leading, spacing: 5) {
-                        HStack { Text(key).font(.headline); Spacer(); Chip(text: b.status, color: branchColor(b.status)) }
+                        HStack { Text(key).font(.headline); Spacer(); Chip(text: b.statusLabel ?? L(b.status), color: branchColor(b.status)) }
                         Text(b.why).font(.subheadline)
                         ForEach(b.missing, id: \.self) { Text("• " + $0).font(.caption).foregroundStyle(.secondary) }
                     }
@@ -140,7 +140,6 @@ struct ResultView: View {
                     }
                 }
             }
-            Text(r.details.summary.formalAUC).font(.caption).foregroundStyle(.secondary)
             Text(L("Supporting references; exact rule mapping is not fully clinically validated.")).font(.caption).foregroundStyle(.secondary)
         }
     }

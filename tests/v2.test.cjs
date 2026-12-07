@@ -9,7 +9,7 @@ const A=(c)=>JSON.parse(run.assess(JSON.stringify({...base,...c}),meta));
 eq(run.catalog.version,'2.1.0','catalog version');
 const ids=new Set(run.catalog.pathways.map(p=>p.id));
 for(const c of run.catalog.categories)for(const i of c.ids)ok(ids.has(i),'category id exists '+i);
-eq([...ids].filter(i=>!run.catalog.categories.some(c=>c.ids.includes(i))).length,0,'every pathway categorised');
+eq([...ids].filter(i=>i!=='repeat'&&!run.catalog.categories.some(c=>c.ids.includes(i))).length,0,'every pathway categorised (legacy repeat routed to follow-up)');
 for(const id of ['post_mi','amyloid','device_ef','onco_surv','valve_surv','pregnancy']){
  const p=run.catalog.pathways.find(x=>x.id===id);ok(p&&p.facts.length===2,id+' has facts');
  eq(A({scenario:id,facts:p.facts.map(f=>f.id)}).result.status,'Indicated',id+' full');
